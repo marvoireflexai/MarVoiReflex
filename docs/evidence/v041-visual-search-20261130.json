@@ -123,5 +123,68 @@
     "Heuristic ranking, no object detection bounding boxes or guaranteed identity",
     "No OCR/brand logo validation",
     "No physical microphone, large library, GPU, 8GB or macOS acceptance"
-  ]
+  ],
+  "frozen_exe": {
+    "model_sha256_verified": true,
+    "synthetic_images": 3,
+    "queries": [
+      {
+        "query": "汽車",
+        "selected": [
+          "IMG_4128.jpg"
+        ],
+        "seconds": 1.6673401,
+        "cached": 0
+      },
+      {
+        "query": "紅色背景",
+        "selected": [
+          "IMG_0631.jpg"
+        ],
+        "seconds": 0.057007,
+        "cached": 3
+      },
+      {
+        "query": "黃色花朵",
+        "selected": [
+          "IMG_0987.jpg"
+        ],
+        "seconds": 0.0773179,
+        "cached": 3
+      },
+      {
+        "query": "狗",
+        "selected": [],
+        "seconds": 0.0558393,
+        "cached": 3
+      },
+      {
+        "query": "重複汽車",
+        "selected": [
+          "IMG_4128.jpg"
+        ],
+        "seconds": 0.0235735,
+        "cached": 3
+      }
+    ],
+    "voice": {
+      "recognized": "幫我找汽車的照片。",
+      "selected": [
+        "IMG_4128.jpg"
+      ],
+      "asr_s": 0.1908766,
+      "assistant_s": 0.027864,
+      "tts_s": 1.0899264,
+      "server_total_s": 2.9207902,
+      "synthetic_audio": true
+    },
+    "browser": {
+      "thumbnail": true,
+      "download_bytes": true,
+      "page_errors": []
+    },
+    "original_bytes_verified": true,
+    "first_build_failure": "Conflicting OpenCC compiled package caused voice startup failure. Reinstalled pinned pure Python opencc-python-reimplemented==0.1.7 into isolated venv and rebuilt.",
+    "real_microphone": false
+  }
 }
