@@ -12,7 +12,7 @@ if not exist ".venv-search\Scripts\python.exe" (
   py -3.12 -m venv .venv-search || goto fail
 )
 set "PY=.venv-search\Scripts\python.exe"
-if not exist ".venv-search\mvr-preview-v041-ready" (
+if not exist ".venv-search\mvr-preview-v042-ready" (
   "%PY%" -m pip install -r requirements-search-preview.txt || goto fail
   echo This preview downloads SenseVoice, Breeze2 and SigLIP 2 model weights from upstream Hugging Face.
   echo Review model terms at:
@@ -21,7 +21,7 @@ if not exist ".venv-search\mvr-preview-v041-ready" (
   choice /m "Download these models for local use"
   if errorlevel 2 exit /b 0
   "%PY%" scripts\setup_voice_v04.py --app-root "." --asr none --sensevoice --tts --vision || goto fail
-  echo ready> ".venv-search\mvr-preview-v041-ready"
+  echo ready> ".venv-search\mvr-preview-v042-ready"
 )
 set "MARVOI_ASSETS_ROOT=%CD%"
 set "CROSSGEN_DATA_DIR=%LOCALAPPDATA%\MVR-Search-Preview"

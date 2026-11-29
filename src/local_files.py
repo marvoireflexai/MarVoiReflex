@@ -174,7 +174,8 @@ class LocalFiles:
         if self.db.exists():
             try:self.db.unlink()
             except OSError:
-                with self._db() as c:c.execute('DELETE FROM files')
+                with self._db() as c:
+                    c.execute('DROP TABLE IF EXISTS image_content');c.execute('DROP TABLE IF EXISTS image_settings');c.execute('DELETE FROM files')
                 try:self.db.unlink()
                 except OSError:pass
         for suffix in ('-wal','-shm','-journal'):
@@ -252,7 +253,7 @@ class LocalFiles:
             stack=list(reversed(roots))
             while stack:
                 if e!=self.epoch:return
-                if examined>=self.max_entries or time.monotonic()-start>self.max_seconds:limited=True;break
+                if (self.max_entries is not None and examined>=self.max_entries) or (self.max_seconds is not None and time.monotonic()-start>self.max_seconds):limited=True;break
                 folder,kind=stack.pop()
                 key=os.path.normcase(str(folder))
                 if key in seen:continue
@@ -265,7 +266,7 @@ class LocalFiles:
                         for entry in it:
                             if e!=self.epoch:return
                             examined+=1
-                            if examined>=self.max_entries or time.monotonic()-start>self.max_seconds:limited=True;break
+                            if (self.max_entries is not None and examined>=self.max_entries) or (self.max_seconds is not None and time.monotonic()-start>self.max_seconds):limited=True;break
                             p=Path(entry.path)
                             if self._excluded(p):continue
                             s=safe_stat(p)

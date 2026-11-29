@@ -1,0 +1,89 @@
+{
+  "date": "2026-11-30",
+  "environment": "Windows x64, CPU only; isolated generated fixtures",
+  "persistent_index": {
+    "total": 68,
+    "indexed": 68,
+    "ocr": 68,
+    "logo_features_processed": 68,
+    "errors": 0,
+    "unique_content_note": "64 identical bottle-image files, plus a car, text image, reference-logo poster and decoy; not representative of 68 unique high-resolution images.",
+    "index_seconds": 10.0559161,
+    "car_query_seconds": 0.1455625,
+    "scanned": 68,
+    "old_beyond_48": true,
+    "car_selected": [
+      "opaque_old.jpg"
+    ],
+    "pagination": {
+      "page1": 50,
+      "page2": 16,
+      "known_red_matches": 64,
+      "extra_candidates": 2
+    },
+    "ocr_selected": [
+      "opaque_text.png"
+    ],
+    "logo_selected": [
+      "opaque_logo.png"
+    ],
+    "logo_geometric_inliers": 154,
+    "initial_logo_failure": "Before whole-patch verification two extra false positives: decoy and text image; fixed and rerun.",
+    "restart_reused": true,
+    "changed_file_reindexed": true,
+    "revoked_db_deleted": true
+  },
+  "source_application": {
+    "index": {
+      "total": 6,
+      "indexed": 6,
+      "ocr": 6,
+      "logo": 6,
+      "errors": 0
+    },
+    "index_seconds": 8.4442936,
+    "unauthorized_index_denied": true,
+    "ocr": [
+      "opaque_ocr.png"
+    ],
+    "logo": [
+      "opaque_logo.png"
+    ],
+    "original_bytes_verified": true,
+    "browser": {
+      "ocr_search": true,
+      "reference_upload": true,
+      "mic_acceptance_ui": true,
+      "skipped_case_counted_as_failure": true,
+      "page_errors": []
+    },
+    "revoke_result_denied": true,
+    "real_microphone_tested": false,
+    "initial_ui_failure": "Logo button remained disabled due to status polling; fixed and rerun."
+  },
+  "ocr": {
+    "package": "rapidocr_onnxruntime 1.4.4",
+    "models": [
+      {
+        "name": "ch_PP-OCRv4_det_infer.onnx",
+        "sha256": "d2a7720d45a54257208b1e13e36a8479894cb74155a5efe29462512d42f49da9"
+      },
+      {
+        "name": "ch_PP-OCRv4_rec_infer.onnx",
+        "sha256": "48fc40f24f6d2a207a2b1091d3437eb3cc3eb6b676dc3ef9c37384005483683b"
+      },
+      {
+        "name": "ch_ppocr_mobile_v2.0_cls_infer.onnx",
+        "sha256": "e47acedf663230f8863ff1ab0e64dd2d82b838fceb5957146dab185a89d6215c"
+      }
+    ]
+  },
+  "limitations": [
+    "No actual physical microphone acceptance; user-operated five-case UI added.",
+    "Small synthetic dataset, 64 identical files; semantic candidates include false positives.",
+    "Only authorized readable JPG/JPEG/PNG/WebP up to 32 MiB and 40MP; not hidden, network, symlinked or excluded files.",
+    "Image metadata refresh at launch, explicit refresh and query-triggered refresh; no OS file watcher.",
+    "Logo reference requires sufficient local features and strict whole-patch alignment; no universal brand recognition.",
+    "8GB, GPU, Mac, large private corpus, scanned PDF OCR not validated."
+  ]
+}

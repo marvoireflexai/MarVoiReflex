@@ -76,7 +76,7 @@ def main():
             if not self.auth():self.fail(403,'Unauthorized');return
             if path=='/api/status':self.reply(200,{'ready':runtime.ready,'error':runtime.error,'phase':runtime.phase,'presentation':runtime.presentation,'search_only':runtime.search_only,'vision_ready':bool(runtime.search_only and runtime.local_vision and runtime.local_vision.available()),'CPU_only':True,'scope':'materials','voice_ready':runtime.voice.model is not None or runtime.voice.moonshine_ready or runtime.voice.fast_ready,'asr':runtime.voice.asr_name,'advanced_configured':bool(__import__('model_router').local_endpoint(os.environ.get('MARVOI_ADVANCED_URL')))});return
             if path=='/api/search/status':self.reply(200,{'progress':runtime.search_progress.status()});return
-            if path=='/api/local/status':self.reply(200,runtime.local_files.status());return
+            if path=='/api/local/status':self.reply(200,runtime.local_status());return
             if path=='/api/assets':
                 try:
                     with runtime.op_lock:items=runtime.assistant.task.catalog() if runtime.ready else []
@@ -131,7 +131,12 @@ def main():
                                 if not chunk:raise ValueError('檔案未傳完整。')
                                 f.write(chunk);left-=len(chunk)
                     self.reply(200,{'ok':True,'name':name});return
+                if path=='/api/local/logo':
+                    raw=self.body(16*1024**2);self.reply(200,{'result':runtime.logo_search(raw)});return
                 v=self.json_body()
+                if path=='/api/local/image-index':
+                    if v.get('consent') is not True:raise PermissionError('需要明確同意儲存本機圖片內容索引。')
+                    self.reply(200,runtime.enable_image_index());return
                 if path=='/api/search/cancel':self.reply(200,{'cancelled':runtime.search_progress.cancel(v.get('id'))});return
                 if path=='/api/local/scope':
                     # Scope is accepted only from the authenticated UI, never the LLM.
@@ -140,7 +145,7 @@ def main():
                     self.reply(200,runtime.set_local_scope(mode));return
                 if path=='/api/local/refresh':
                     runtime.search_progress.cancel_local()
-                    self.reply(200,runtime.local_files.refresh());return
+                    runtime.local_files.refresh();self.reply(200,runtime.local_status());return
                 if path=='/api/local/next':self.reply(200,{'result':runtime.local_continue()});return
                 if path=='/api/local/preview':self.reply(200,runtime.local_files.preview(v.get('id')));return
                 if path=='/api/local/reveal':self.reply(200,runtime.local_files.reveal(v.get('id')));return

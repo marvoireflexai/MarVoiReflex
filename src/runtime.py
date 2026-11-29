@@ -18,8 +18,8 @@ class Runtime:
             from presentation import roots_for
             self.local_files=LocalFiles(self.root,excluded=(bundle_root(),),discover=lambda mode:roots_for(presentation_files),presentation=True)
             self.local_files.set_scope('personal')
-        else:self.local_files=LocalFiles(self.root,excluded=(bundle_root(),))
-        self.local_vision=None;self.result_files=ResultFiles(self.root,self.local_files);self.search_progress=SearchProgress()
+        else:self.local_files=LocalFiles(self.root,excluded=(bundle_root(),),max_entries=None if self.search_only else 500000,max_seconds=None if self.search_only else 120)
+        self.local_vision=None;self.image_index=None;self.result_files=ResultFiles(self.root,self.local_files);self.search_progress=SearchProgress()
     def start(self):
         try:
             if self.search_only:
@@ -27,6 +27,8 @@ class Runtime:
                 self.assistant=SearchOnlyAssistant();self.vision_search=None;self.semantic_assets=None
                 from fast_vision import FastVision
                 self.local_vision=FastVision()
+                from image_library import ImageLibrary
+                self.image_index=ImageLibrary(self.local_files,self.local_vision);self.image_index.resume()
                 self.ready=True;self.phase="就緒 · 快速唯讀搜尋";return
             self.services.start(lambda phase:setattr(self,'phase',phase))
             from assistant_modes import Assistant
@@ -162,12 +164,15 @@ class Runtime:
         return result
     def local_search(self,text,continuation=False):
         from vision_search import is_visual_search
+        from image_library import ocr_term
         try:
-            visual=False
+            visual=False;ocr=None
             if not continuation:
                 q=parse_query(text)
+                ocr=ocr_term(text) if self.search_only else None
                 explicit=bool(re.search(r'檔名|檔案名稱|名稱包含|\.[A-Za-z0-9]{2,5}\b',text))
                 visual=not q.get('content_query') and not explicit and (is_visual_search(text) or bool(q['keyword'] and q['extensions'] and q['extensions']&LOCAL_IMAGES))
+                if ocr:visual=True
                 if self.search_only and visual and not self.local_vision.available():
                     return {'status':'clarify','mode':'task','text':'尚未安裝圖片辨識模型，請執行預覽版啟動工具完成下載。','preserve_pending':True}
                 if self.search_only and visual and not self.local_vision.load():
@@ -176,25 +181,60 @@ class Runtime:
             # Search cannot execute or modify files. Invalidate any old workspace confirmation.
             task=self.assistant.task
             if task.pending:task.cancel(task.pending['id'])
-            result=self.local_files.search(text,visual,self.local_vision.classify if self.local_vision else None,continuation,self.search_progress,fast_vision=self.search_only)
-            with self.local_files.lock:
-                rows=[]
-                for a in result.get('local_results',[]):
-                    try:rows.append(dict(a,source='local',**capabilities(self.local_files._result_path(a['id']))))
-                    except (OSError,ValueError):continue
-                result['file_results']=rows
-            return result
+            index=self.image_index
+            if index and continuation and index.last:
+                result=index.query(continuation=True,progress=self.search_progress)
+            elif index and not continuation and visual and index.enabled:
+                self.local_files.last=None
+                if self.local_files.state!='scanning' and time.monotonic()-self.local_files.last_scan>60:self.local_files.refresh()
+                result=index.query(text,mode='ocr' if ocr else 'semantic',progress=self.search_progress)
+            elif ocr:
+                return {'status':'clarify','mode':'task','text':'請在任務頁啟用圖片內容索引，完成OCR後即可搜尋圖片文字。','preserve_pending':True}
+            else:
+                if index and not continuation:index.last=None
+                result=self.local_files.search(text,visual,self.local_vision.classify if self.local_vision else None,continuation,self.search_progress,fast_vision=self.search_only)
+            return self.attach_local_results(result)
         except (ValueError,PermissionError) as exc:return {'status':'clarify','mode':'task','text':str(exc),'preserve_pending':True}
+    def attach_local_results(self,result):
+        with self.local_files.lock:
+            rows=[]
+            for a in result.get('local_results',[]):
+                try:rows.append(dict(a,source='local',**capabilities(self.local_files._result_path(a['id']))))
+                except (OSError,ValueError):continue
+            result['file_results']=rows
+        return result
+    def local_status(self):
+        status=self.local_files.status()
+        status['image_index']=self.image_index.status() if self.image_index else None
+        return status
+    def enable_image_index(self):
+        if not self.image_index:raise ValueError('本版本未提供持久圖片索引。')
+        self.image_index.enable();return self.local_status()
+    def logo_search(self,raw):
+        if not self.ready or not self.image_index:raise ValueError('目前無法執行參考圖搜尋。')
+        if not self.op_lock.acquire(blocking=False):raise RuntimeError('BUSY')
+        try:
+            with self.search_progress.operation():
+                self.local_files.last=None
+                try:return self.attach_local_results(self.image_index.query(mode='logo',reference=raw,progress=self.search_progress))
+                except SearchCancelled as e:return {'status':'cancelled','mode':'task','text':str(e),'selected':[]}
+        finally:self.op_lock.release()
     def set_local_scope(self,mode):
         if self.presentation and mode=='drives':raise PermissionError('展示模式僅限合成素材。')
         self.search_progress.cancel_local()
+        if self.image_index:self.image_index.stop()
         result=self.local_files.set_scope(mode)
+        if self.search_only:
+            from fast_vision import FastVision
+            from image_library import ImageLibrary
+            self.local_vision=FastVision()
+            self.image_index=ImageLibrary(self.local_files,self.local_vision)
         if self.local_vision:
-            if self.search_only:self.local_vision.reset()
+            if self.search_only:pass
             else:
                 from vision_search import VisionSearch
                 self.local_vision=VisionSearch(persistent=False)
-        return result
+        return self.local_status()
     def local_continue(self):
         if not self.ready:raise RuntimeError('本機模型尚未就緒。')
         if not self.op_lock.acquire(blocking=False):raise RuntimeError('BUSY')
@@ -306,6 +346,8 @@ class Runtime:
             if active:result['audio']=self.voice.synthesize(self.spoken(result))
             return result
     def stop(self):
-        self.call_end();self.voice.close();self.local_files.close()
+        self.call_end();self.voice.close()
+        if self.image_index:self.image_index.stop()
+        self.local_files.close()
         if getattr(self,'semantic_assets',None):self.semantic_assets.close()
         self.services.stop()

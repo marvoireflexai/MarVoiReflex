@@ -11,3 +11,7 @@ huggingface-hub>=0.24,<2
 pypdf==6.21.4
 onnxruntime==1.29.0
 tokenizers==0.22.2
+rapidocr_onnxruntime==1.4.4
+opencv-python==4.10.0.84
+shapely==2.2.0
+pyclipper==1.4.0

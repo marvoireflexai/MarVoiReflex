@@ -58,6 +58,8 @@ function paintLocalStatus(s){
   $('localRefresh').disabled=s.state==='scanning';
   $('localRoots').hidden=!active;
   $('localRoots').textContent=active?'已授權範圍：\\n'+s.roots.map(r=>r.path).join('\\n'):'';
+  const v=s.image_index;$('imageIndexPanel').hidden=!active||!v;
+  if(v){$('imageIndexState').textContent=!v.enabled?'圖片內容索引尚未啟用':(v.state==='complete'?'圖片索引完成':v.state==='error'?'索引發生錯誤':'正在索引／部分完成')+' · '+v.indexed+'/'+v.total+' 張 · OCR '+v.ocr+' 張 · LOGO 特徵 '+v.logo+' 張'+(v.errors?' · '+v.errors+' 張待重試':'');$('imageIndexEnable').textContent=v.enabled?'重試未完成圖片':'建立圖片內容索引';$('logoReference').disabled=!v.enabled||!v.logo;}
 }
 async function refreshLocalStatus(){
   if(localPolling)return;localPolling=true;
@@ -75,6 +77,9 @@ async function changeLocalScope(mode){
     else showTaskStatus('已授權本機檔案搜尋。索引建立時也可以搜尋已完成的部分。');
   }catch(e){showTaskStatus(shortError(e));}
 }
+$('imageIndexEnable').onclick=async()=>{if(!window.confirm('允許讀取已授權圖片內容，並將圖片向量、OCR文字與局部特徵保存於本機？停用檔案搜尋將清除這些索引。'))return;try{paintLocalStatus(await api('/api/local/image-index',{consent:true}));showTaskStatus('已啟用圖片內容索引，可在建立期間搜尋已完成的部分。');}catch(e){showTaskStatus(shortError(e));}};
+$('logoReference').onclick=()=>$('logoReferenceFile').click();
+$('logoReferenceFile').onchange=async()=>{const file=$('logoReferenceFile').files[0];$('logoReferenceFile').value='';if(!file||taskBusy)return;if(file.size>16*1024*1024){showTaskStatus('參考圖最多16MB。');return;}taskBusy=true;syncTextControls();showTaskStatus('正在比對已索引圖片中的局部 LOGO 特徵…');try{const v=await api('/api/local/logo',file,{headers:{'Content-Type':'application/octet-stream'}});applyTask(v.result);}catch(e){showTaskStatus(shortError(e));}finally{taskBusy=false;syncTextControls();}};
 $('localPersonal').onclick=()=>changeLocalScope('personal');
 $('callLocalConsent').onclick=async()=>{await changeLocalScope('personal');const s=await api('/api/local/status',{}, {method:'GET'});if(s.mode){$('callLocalConsent').hidden=true;$('callTaskStatus').textContent='已授權，索引建立中。請稍後再說一次搜尋條件。';$('callTaskStatus').hidden=false;}};
 $('localDrives').onclick=()=>changeLocalScope('drives');
@@ -172,6 +177,45 @@ updateCallUI=function(){
 function encodeWav(frames,rate){
   const length=frames.reduce((n,f)=>n+f.length,0);const buffer=new ArrayBuffer(44+length*2),v=new DataView(buffer);const write=(at,s)=>{for(let i=0;i<s.length;i++)v.setUint8(at+i,s.charCodeAt(i));};write(0,'RIFF');v.setUint32(4,36+length*2,true);write(8,'WAVE');write(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);write(36,'data');v.setUint32(40,length*2,true);let at=44;for(const frame of frames)for(const x of frame){const value=Math.max(-1,Math.min(1,x));v.setInt16(at,value<0?value*32768:value*32767,true);at+=2;}return new Blob([buffer],{type:'audio/wav'});
 }
+// User-operated physical microphone acceptance; active only in the isolated demonstration.
+const micCases=[
+  {text:'幫我找汽車的照片',expected:['IMG_4128.jpg']},
+  {text:'找出紅色背景的圖片',expected:['IMG_0631.jpg']},
+  {text:'找出有黃色花朵的圖片',expected:['IMG_0987.jpg']},
+  {text:'幫我找昨天下載的 PDF',expected:['春季活動_提案.pdf']},
+  {text:'幫我找春季活動的文案',expected:['春季活動_社群文案.txt']}
+];
+let micRun=null;
+function micNormalize(s){return (s||'').normalize('NFKC').toLowerCase().replace(/[\p{P}\p{Z}\s]/gu,'');}
+function micCER(a,b){
+  a=Array.from(micNormalize(a));b=Array.from(micNormalize(b));
+  let d=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=0;i<a.length;i++){const n=[i+1];for(let j=0;j<b.length;j++)n.push(Math.min(n[j]+1,d[j+1]+1,d[j]+(a[i]===b[j]?0:1)));d=n;}
+  return d[b.length]/Math.max(1,a.length);
+}
+function paintMicTest(){
+  if(!micRun)return;
+  const i=micRun.index,c=micCases[i],r=micRun.results[i];
+  $('micTestPrompt').textContent=!c?'驗收完成：'+micRun.results.filter(x=>x.pass).length+'/'+micCases.length+' 題成功。可匯出本機紀錄。':(i+1)+'/'+micCases.length+'：請說「'+c.text+'」'+(r?'｜'+(r.pass?'任務成功':'需重試／未完成')+'｜辨識：'+(r.actual||'無語音'):'｜請開始通話後自然說出，不用按送出。');
+  $('micTestNext').hidden=!c;
+  $('micTestExport').hidden=micRun.results.length===0;
+}
+function recordMicTest(value){
+  if(!micRun||!micCases[micRun.index]||micRun.results[micRun.index])return;
+  const c=micCases[micRun.index],actual=value?.recognized||'',files=value?.result?.selected||[];
+  const pass=value?.status==='ok'&&value?.result?.status==='searched'&&JSON.stringify([...files].sort())===JSON.stringify([...c.expected].sort());
+  micRun.results[micRun.index]={expected_text:c.text,actual,expected_files:c.expected,actual_files:files,pass,cer:micCER(c.text,actual),asr:value?.asr||null,server_metrics:value?.metrics||null};
+  paintMicTest();
+}
+$('micTestStart').onclick=()=>{
+  if(document.documentElement.dataset.presentation!=='true')return;
+  if(!window.confirm('開始隔離素材的語音驗收？只記錄本次測試文字、結果及延遲，音訊不會匯出。請自行使用實際麥克風，不使用虛擬錄音。'))return;
+  micRun={started:new Date().toISOString(),index:0,results:[],user_operated:true,physical_microphone_not_programmatically_verified:true};
+  paintMicTest();
+};
+$('micTestNext').onclick=()=>{if(!micRun||!micCases[micRun.index])return;if(!micRun.results[micRun.index])recordMicTest(null);micRun.index++;paintMicTest();};
+$('micTestExport').onclick=()=>{if(!micRun)return;const report={...micRun,total_cases:micCases.length,successes:micRun.results.filter(x=>x.pass).length,completed:micRun.index>=micCases.length};const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='MarVoiReflex-microphone-acceptance.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+
 function audioFrame(message){
   if(!callActive||!voiceRuntime.ready||callMuted)return;const a=message.samples,now=performance.now();voiceRuntime.rate=message.rate;
   let sum=0;for(const x of a)sum+=x*x;const rms=Math.sqrt(sum/a.length),ms=a.length/message.rate*1000;
@@ -194,8 +238,9 @@ async function flushVoice(force=false){
     const wav=encodeWav(frames,rate);let value;let retryBegan=performance.now();
     while(true){try{value=await api('/api/voice/turn',wav,{headers:{'Content-Type':'audio/wav','X-Voice-Mode':modeAtStart,'X-Call-ID':id},signal:controller.signal});break;}catch(e){if(e.status===409&&e.message==='BUSY'&&performance.now()-retryBegan<8000){await new Promise(r=>setTimeout(r,180));continue;}throw e;}}
     if(!callActive||epoch!==voiceRuntime.epoch||id!==voiceRuntime.callId)return;
-    if(value.status==='cancelled'||value.status==='no_speech'){voiceRuntime.busy=false;if(value.status==='no_speech')$('callTranscript').textContent=language==='zh'?'沒有辨識到清楚語音，請再說一次。':'No clear speech detected. Try again.';liveStatus(callMuted?'muted':'listening');return;}
+    if(value.status==='cancelled'||value.status==='no_speech'){recordMicTest(value);voiceRuntime.busy=false;if(value.status==='no_speech')$('callTranscript').textContent=language==='zh'?'沒有辨識到清楚語音，請再說一次。':'No clear speech detected. Try again.';liveStatus(callMuted?'muted':'listening');return;}
     paintSearchProgress(null);$('callTranscript').textContent=value.recognized;$('callLocalConsent').hidden=!value.result?.needs_local_consent;
+    recordMicTest(value);
     if(value.result?.mode==='task'){
       applyTask(value.result);
       renderFileCards(value.result.file_results||[],$('callFiles'));
@@ -333,7 +378,7 @@ async function initialize(){
       $('localTitle').textContent='成果展示 · 合成素材';
       $('localScopeNote').textContent='獨立展示環境，只包含六個合成檔案。搜尋與模型推論均真實執行，不讀取個人磁碟。';
       $('localDrives').hidden=true;
-      document.documentElement.dataset.presentation='true';
+      document.documentElement.dataset.presentation='true';$('micAcceptance').hidden=false;
     }
     if(status.ready){
       liveReady=true;C.zh.ready=status.search_only?'快速搜尋就緒':'就緒';C.en.ready=status.search_only?'Search ready':'Ready';C.zh.label='本機';C.en.label='Local';$('open').disabled=false;copy();syncTextControls();
@@ -346,4 +391,4 @@ async function initialize(){
   }
   throw new Error('啟動逾時，請重新開啟 App。');
 }
-updateCallUI();syncTextControls();refreshLocalStatus();setInterval(()=>{if(!localScopeState||localScopeState.state==='scanning')refreshLocalStatus();},1500);initialize().catch(e=>{loadingText='啟動未完成：'+shortError(e);$('compact').querySelector('.state span:last-child').textContent=loadingText;showTaskStatus(loadingText);});
+updateCallUI();syncTextControls();refreshLocalStatus();setInterval(()=>{if(liveReady)refreshLocalStatus();},1500);initialize().catch(e=>{loadingText='啟動未完成：'+shortError(e);$('compact').querySelector('.state span:last-child').textContent=loadingText;showTaskStatus(loadingText);});

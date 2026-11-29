@@ -23,7 +23,7 @@ if errorlevel 2 exit /b 0
 call "%~dp0download_preview_models.cmd"
 if errorlevel 1 goto fail
 :launch
-"MarVoiReflex-Search-Preview.exe"
+"MarVoiReflex-Search-Preview.exe" %*
 if errorlevel 1 goto fail
 exit /b 0
 :fail

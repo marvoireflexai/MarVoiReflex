@@ -19,3 +19,15 @@
 ## 選用語音與索引元件（開發環境）
 
 Moonshine Voice 0.1.6、Mandarin Tiny Streaming、EmbeddingGemma 300M Q4、RapidOCR ONNX Runtime 的程式及模型依各上游條款使用；參考 [多引擎語音架構](docs/local-voice-pipeline.md)。模型資產不提交至 Git 歷史。
+
+## v0.4.2 圖片內容索引預覽
+
+- RapidOCR ONNX Runtime 1.4.4： https://github.com/RapidAI/RapidOCR ，Apache-2.0。套件內 OCR 模型源自 PaddleOCR；上游模型許可及歸屬：https://rapidai.github.io/RapidOCRDocs/main/en/model_licenses/ ，https://github.com/PaddlePaddle/PaddleOCR 。發行包保留套件授權、模型來源與雜湊。
+- OpenCV 4.10.0.84： https://github.com/opencv/opencv ，Apache-2.0；SIFT 局部特徵與影像比對。其他依賴依各套件授權。
+- SigLIP 2 / SenseVoice / Breeze2 權重依原發行紀錄由使用者同意後下載，未包入發行 ZIP。OCR 套件隨附之 PaddleOCR 衍生權重另依 Apache-2.0 條款分發。
+
+RapidOCR 1.4.4 wheel 所含 ONNX 檔案 SHA-256：
+
+- ch_PP-OCRv4_det_infer.onnx: d2a7720d45a54257208b1e13e36a8479894cb74155a5efe29462512d42f49da9
+- ch_PP-OCRv4_rec_infer.onnx: 48fc40f24f6d2a207a2b1091d3437eb3cc3eb6b676dc3ef9c37384005483683b
+- ch_ppocr_mobile_v2.0_cls_infer.onnx: e47acedf663230f8863ff1ab0e64dd2d82b838fceb5957146dab185a89d6215c
