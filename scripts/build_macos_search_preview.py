@@ -51,7 +51,7 @@ def main():
         app=folder/'MarVoiReflex.app';shutil.move(str(dist/'pyinstaller/MarVoiReflex.app'),str(app))
         exe=app/'Contents/MacOS/MarVoiReflex'
         run('/usr/bin/codesign','--verify','--deep','--strict',app)
-        run('/usr/bin/lipo','-verify_arch',ARCH,exe)
+        run('/usr/bin/lipo',exe,'-verify_arch',ARCH)
         report['passed'].append('native_bundle_and_architecture')
         report['exe_sha256']=sha(exe)
         shutil.copytree(ROOT/'web',folder/'web')
