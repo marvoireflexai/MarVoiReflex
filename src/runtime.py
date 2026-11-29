@@ -47,7 +47,7 @@ class Runtime:
             self.call_id=secrets.token_hex(16);self.generation+=1;cid=self.call_id;generation=self.generation
         self.voice.ensure()
         if not self.current(cid,generation):raise RuntimeError('通話已取消。')
-        return {'call_id':cid,'voice':self.voice.voice_name,'asr':self.voice.asr_name,'asr_load_s':self.voice.load_s,'partial_asr':self.voice.moonshine_ready}
+        return {'call_id':cid,'voice':self.voice.voice_name,'asr':self.voice.asr_name,'asr_load_s':self.voice.load_s,'partial_asr':self.voice.moonshine_ready,'tts_ready':bool(self.voice.voice_name),'tts_error':self.voice.neural.error if not self.voice.voice_name else ''}
     def call_end(self):
         if hasattr(self,'search_progress'):self.search_progress.cancel_owner(self.call_id)
         with self.state_lock:self.call_id=None;self.generation+=1;self.speech_chunks=None
@@ -230,6 +230,8 @@ class Runtime:
     def is_voice_task(text):
         # Chat can route explicit file commands; questions about how to work stay in chat.
         if re.search(r'怎麼|如何|為什麼|什麼意思|教我',text):return False
+        from local_files import wants_search
+        if wants_search(text) and re.search(r'報價單|合約|簡報|投影片|試算表|Excel|Word|PPT|影片|音檔|下載|電腦|本機|桌面|檔名',text,re.I):return True
         if text.strip().rstrip('。！!') in ('繼續搜尋','繼續搜尋下一批','搜尋下一批','下一批'):return True
         if re.search(r'^我(?:有|的).*(?:哪些|哪幾|什麼).*(?:圖片|照片|文件|文案|檔案|素材)',text):return True
         return bool(re.search(r'^(?:(?:請|麻煩|幫我|可以幫我)\s*)*(?:找出|找一下|找找|找|搜尋|搜索|尋找|查找|列出|讀取|讀出|查看|整理|分類|預覽|搬移|移動|複製|刪除|改名)',text.strip()) and re.search(r'檔案|文件|資料夾|素材|圖片|照片|相片|圖檔|文案|桌面|下載|電腦|磁碟|PDF|TXT|\.\w{2,5}\b',text,re.I))

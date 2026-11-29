@@ -10,6 +10,10 @@ MarVoiReflex 協助小型商家的社群行銷人員，以中文語音或文字�
 
 開發目標為 **Windows、CPU、8GB 記憶體、無獨顯**。目前已於 31.76GiB 記憶體主機完成 CPU 模式的特定技術檢查，8GB 實機驗證列於後續測試規劃。
 
+## v0.4 核心重構（開發預覽，尚未發布安裝包）
+
+本次更換語音輸出、改善低音量語音收錄、支援本機 Whisper Turbo / Medium 權重、自適應 CPU 執行緒，以及自然語言檔名搜尋。現有 v0.3.3 安裝包尚未包含這些更新。請見 [v0.4 開發預覽](docs/v04-preview.md)。
+
 ## macOS 預覽版｜Apple Silicon / Intel
 
 **[Mac 版本下載（Releases）](https://github.com/marvoireflexai/MarVoiReflex/releases)** ｜ [原生建置進度](https://github.com/marvoireflexai/MarVoiReflex/actions/workflows/macos-preview.yml) ｜ [安裝說明與原始碼](https://github.com/marvoireflexai/MarVoiReflex/tree/feature/macos-preview)

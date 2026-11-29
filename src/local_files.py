@@ -4,7 +4,7 @@ No administrator privilege, network shares, arbitrary shell, or model-controlled
 """
 from pathlib import Path
 from datetime import datetime,date,timedelta,time as dt_time
-import os,re,stat,sqlite3,threading,time,secrets,json,hashlib
+import os,re,stat,sqlite3,threading,time,secrets,json,hashlib,unicodedata
 from contextlib import contextmanager
 from search_progress import SearchCancelled
 
@@ -81,6 +81,9 @@ def wants_search(text):
 def workspace_request(text):
     return bool(re.search(r'\bmaterials\b|已匯入|匯入的|工作區|素材庫',text,re.I))
 
+def normalized_filename(text):
+    return re.sub(r'[\s_\-‐‑–—]+','',unicodedata.normalize('NFKC',text).casefold())
+
 def parse_query(text,visual=False,clock=None):
     clock=clock or date.today()
     if blocked_request(text):raise ValueError('本機搜尋為唯讀，不處理檔案修改、敏感資料或外部傳送。')
@@ -118,11 +121,12 @@ def parse_query(text,visual=False,clock=None):
             m=re.search(r'(?:檔名|檔案名稱|名稱)\s*(?:包含|含有|含|為|叫做|是)?\s*([^，。！？]{1,100})',text)
             if m:keyword=m[1].strip()
         else:
-            keyword=re.sub(r'^(?:(?:請|幫我|麻煩|可以|一下)\s*)*(?:找出|找一下|找找|找|搜尋|搜索|尋找|列出|查找|查詢)\s*','',text.strip())
+            keyword=re.sub(r'^(?:(?:請|幫我|幫忙|麻煩|可以|能不能|可不可以|一下)\s*)*(?:找出|找一下|找找|找|搜尋|搜索|尋找|列出|查找|查詢)\s*','',text.strip())
             for k,_,_ in found:keyword=keyword.replace(k,'')
             if drive:keyword=keyword.replace(drive[0],'')
             if scope:keyword=keyword.replace(FOLDERS[scope],'')
-            keyword=re.sub(r'所有|全部|電腦裡|電腦中|電腦內|整台電腦|本機|磁碟|資料夾|目錄|裡面|中的|最近|下載的|修改的|做過的|製作的|檔案|素材|圖片|照片|相片|圖檔|文件|文案|文字檔|簡報|投影片|試算表|表格|影片|影音|的|一下','',keyword)
+            keyword=re.sub(r'^(?:我(?:的)?(?:電腦(?:裡面|裡|中|內)?|本機|先前|之前|上次)|我的|我)(?:裡面|裡|中|內)?(?:的)?','',keyword)
+            keyword=re.sub(r'所有|全部|電腦裡面|電腦裡|電腦中|電腦內|整台電腦|本機|磁碟|資料夾|目錄|裡面|中的|最近|下載的|修改的|做過的|製作的|做的|存的|檔案|素材|圖片|照片|相片|圖檔|文件|文案|文字檔|簡報|投影片|試算表|表格|影片|影音|的|一下','',keyword)
             if ext:keyword=re.sub(r'(?<![A-Za-z])\.?'+re.escape(ext[1])+r'(?![A-Za-z])','',keyword,flags=re.I)
         keyword=keyword.strip(' ，。！？?!「」"')
         if not quoted and not explicit_name:keyword=re.sub(r'(?:給我看|讓我看看|可以嗎|好嗎|嗎|呢)$','',keyword).strip()
@@ -142,6 +146,7 @@ class LocalFiles:
     @contextmanager
     def _db(self):
         c=sqlite3.connect(self.db,timeout=5)
+        c.create_function('mvr_name',1,normalized_filename,deterministic=True)
         try:
             with c:
                 c.execute('PRAGMA secure_delete=ON')
@@ -319,7 +324,13 @@ class LocalFiles:
             if q['scope'] and not any(k==q['scope'] for _,k in self.roots):raise ValueError('指定資料夾尚未授權或不存在。')
             if q['drive'] and not any(p.drive.upper()==q['drive'] for p,_ in self.roots):raise ValueError('指定磁碟尚未授權。')
             where=[];args=[]
-            if q['keyword']:where.append('instr(lower(name),?)>0');args.append(q['keyword'])
+            if q['keyword']:
+                normalized=normalized_filename(q['keyword'])
+                if normalized:
+                    where.append('(instr(lower(name),?)>0 OR instr(mvr_name(name),?)>0)')
+                    args.extend([q['keyword'],normalized])
+                else:
+                    where.append('instr(lower(name),?)>0');args.append(q['keyword'])
             if q['extensions']:
                 ex=sorted(q['extensions']);where.append('ext IN ('+','.join('?' for _ in ex)+')');args.extend(ex)
             if q['scope']:where.append('folder=?');args.append(q['scope'])

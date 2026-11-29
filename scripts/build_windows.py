@@ -8,6 +8,7 @@ os.environ.update(TEMP=str(ROOT/'build/temp'),TMP=str(ROOT/'build/temp'),PYINSTA
 subprocess.run([sys.executable,str(ROOT/'scripts/build_ui.py')],check=True)
 cmd=[sys.executable,'-m','PyInstaller','--noconfirm','--onedir','--windowed','--name','MarVoiReflex','--contents-directory','voice_runtime','--distpath',str(ROOT/'dist'),'--workpath',str(ROOT/'build/work'),'--specpath',str(ROOT/'build'),'--icon',str(ROOT/'web/voice/brand.ico'),'--paths',str(ROOT/'src'),'--collect-data','opencc','--collect-data','faster_whisper','--collect-binaries','ctranslate2','--collect-data','webview','--collect-all','clr_loader','--collect-all','pythonnet']
 import importlib.util
+if importlib.util.find_spec('sherpa_onnx'):cmd+=['--collect-all','sherpa_onnx']
 if os.environ.get('MARVOI_BUILD_OPTIONAL','0')=='1':
     if importlib.util.find_spec('moonshine_voice'):cmd+=['--collect-all','moonshine_voice']
     if importlib.util.find_spec('rapidocr_onnxruntime'):cmd+=['--collect-all','rapidocr_onnxruntime']
