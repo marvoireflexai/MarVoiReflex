@@ -85,5 +85,55 @@
     "Image metadata refresh at launch, explicit refresh and query-triggered refresh; no OS file watcher.",
     "Logo reference requires sufficient local features and strict whole-patch alignment; no universal brand recognition.",
     "8GB, GPU, Mac, large private corpus, scanned PDF OCR not validated."
-  ]
+  ],
+  "frozen_application": {
+    "models_sha256_verified": true,
+    "index": {
+      "total": 6,
+      "indexed": 6,
+      "ocr": 6,
+      "logo": 6,
+      "errors": 0
+    },
+    "index_seconds": 9.2000421,
+    "unauthorized_index_denied": true,
+    "ocr": [
+      "opaque_ocr.png"
+    ],
+    "logo": [
+      "opaque_logo.png"
+    ],
+    "original_bytes_verified": true,
+    "browser": {
+      "ocr_search": true,
+      "reference_upload": true,
+      "mic_acceptance_ui": true,
+      "skipped_case_counted_as_failure": true,
+      "page_errors": []
+    },
+    "revoke_result_denied": true,
+    "real_microphone_tested": false
+  },
+  "frozen_v041_regression": {
+    "synthetic_images": 3,
+    "five_visual_queries_passed": true,
+    "first_query_seconds": 1.2768689,
+    "warm_queries_seconds": [
+      0.0523061,
+      0.0763171,
+      0.0509104,
+      0.0223987
+    ],
+    "voice_recognized": "幫我找汽車的照片。",
+    "voice_selected": [
+      "IMG_4128.jpg"
+    ],
+    "voice_asr_s": 0.2214867,
+    "voice_tool_s": 0.0420497,
+    "voice_tts_s": 1.3280125,
+    "server_total_s": 3.1896015,
+    "browser_thumbnail": true,
+    "download_bytes_verified": true,
+    "synthetic_audio_only": true
+  }
 }
