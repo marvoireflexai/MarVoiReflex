@@ -2,7 +2,7 @@
 import sys,os,time,subprocess,json,hashlib,tempfile
 from pathlib import Path
 import requests
-from macos_test_boot import launch_env,await_connection
+from macos_test_boot import launch_env,await_connection,shutdown_test_process
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'src'))
 from neural_voice import NeuralVoice
@@ -20,6 +20,7 @@ def main():
         with log.open('wb') as stream:
             cmd=[str(args.exe.resolve()),'--presentation','--no-browser'] if args.exe else [sys.executable,str(ROOT/'src/main.py'),'--search-only','--presentation','--no-browser']
             proc=subprocess.Popen(cmd+extra_args,env=boot_env,stdout=stream,stderr=stream)
+        state=None
         try:
             start=time.monotonic();state=await_connection(proc,expected_session,tmp);data=expected_session/'state';deadline=time.monotonic()+60
             origin=state['origin'];headers={'X-MarVoi-Key':state['token'],'Origin':origin}
@@ -47,18 +48,15 @@ def main():
             assert result['selected']==['春季活動_提案.pdf'],result
             denied=requests.post(origin+'/api/assets/demo',headers=headers,json={},timeout=5)
             assert denied.status_code==403
-            # Exercise full ASR -> task -> result cards -> actual neural audio pipeline.
-            os.environ['CROSSGEN_DATA_DIR']=tmp
-            os.environ['MARVOI_TTS_DIR']=str((args.exe.resolve().parents[3] if args.exe and sys.platform=='darwin' else ROOT)/'assets/tts/breeze2')
-            tts=NeuralVoice();assert tts.load(),tts.error
-            audio=tts.synthesize('幫我找春季活動的文案。')
-            raw=(Path(tmp)/'audio'/audio['id']).read_bytes()
+            # Fixed synthetic ASR input; the reply still uses the actual neural TTS.
+            raw=(ROOT/'scripts/fixtures/mandarin-document.wav').read_bytes()
+            assert hashlib.sha256(raw).hexdigest()=='96f6eb5f0e3f84e09cd0ee50a6ce95186a8a32284f4d6a24a93faf93d438a893'
             call=post('/api/call/start',{}).json()
             assert call['tts_ready'],call
             out=post('/api/voice/turn',raw=raw,extra={'Content-Type':'audio/wav','X-Voice-Mode':'task','X-Call-ID':call['call_id']}).json()
             assert out['status']=='ok',out
             assert out['result']['selected']==['春季活動_社群文案.txt'],out
-            assert out['audio'],out
+            assert out['audio'] and 'Breeze2' in out['audio']['voice'],out
             assert requests.get(origin+out['audio']['url'],headers=headers,timeout=5).content[:4]==b'RIFF'
             browser_result=None
             if args.browser:
@@ -92,9 +90,9 @@ def main():
                     assert not errors,errors
                     page.locator('#callToggle').click()
                     browser.close()
-            print(json.dumps({'browser':browser_result,'startup_s':startup,'mode':'frozen search-only presentation' if args.exe else 'source search-only presentation','text_search':True,'content_search':True,'byte_identical_download':True,'mutation_denied':True,'voice_recognized':out['recognized'],'voice_engine':out['asr'],'voice_result':out['result']['selected'],'voice_metrics':out['metrics'],'neural_audio':True,'real_microphone':False},ensure_ascii=False,indent=2))
+            print(json.dumps({'browser':browser_result,'startup_s':startup,'mode':'frozen search-only presentation' if args.exe else 'source search-only presentation','text_search':True,'content_search':True,'byte_identical_download':True,'mutation_denied':True,'voice_recognized':out['recognized'],'voice_engine':out['asr'],'voice_result':out['result']['selected'],'voice_metrics':out['metrics'],'neural_audio':True,'input_fixture':'mandarin-document.wav','real_microphone':False},ensure_ascii=False,indent=2))
             post('/api/shutdown',{})
             proc.wait(timeout=15)
         finally:
-            if proc.poll() is None:proc.terminate();proc.wait(timeout=10)
+            shutdown_test_process(proc,state)
 if __name__=='__main__':main()

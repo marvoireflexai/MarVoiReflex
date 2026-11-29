@@ -29,3 +29,7 @@
 ## 建置與測試
 
 原生 Python 3.12 macOS 安裝 requirements-macos-search-preview.txt，另執行 python -m playwright install chromium。執行 python scripts/build_macos_search_preview.py。固定上游模型權重只在測試時下載；OCR 套件模型與第三方授權留於 App，語音、SigLIP2 權重及測試字型不包入 ZIP。每架構獨立驗收與發布；Windows 正式版不受影響。
+
+### 前幾輪 CI 診斷（2026-11-30）
+
+第二輪兩種架構均通過原生封裝及權重校驗，Intel 的文件／原檔／神經語音通過，之後啟動逾時。第三輪修正 console bootloader 及唯一隔離工作階段後，ARM64 實際完成啟動與模型推論，但隨機合成音訊的「文案」誤辨為「話」，任務失敗（保留原始 Actions run 46321641410）。後續以固定合成音檔測試 ASR 任務，另要求實際 Breeze2 回覆及有效 WAV，避免把隨機 TTS 輸入視為可重現測試；此為受控平台回歸，不代表真人辨識率或隨機合成語音全部正確。

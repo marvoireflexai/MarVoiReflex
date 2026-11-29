@@ -2,7 +2,7 @@
 from pathlib import Path
 import argparse, json, os, sys, subprocess, tempfile, time, random, requests
 from PIL import Image,ImageDraw,ImageFont
-from macos_test_boot import launch_env,await_connection
+from macos_test_boot import launch_env,await_connection,shutdown_test_process
 ROOT=Path(__file__).resolve().parents[1]
 def main():
     p=argparse.ArgumentParser();p.add_argument('--exe',type=Path);p.add_argument('--browser',action='store_true');args=p.parse_args()
@@ -92,10 +92,5 @@ def main():
             print('REPORT',json.dumps(report,ensure_ascii=False),flush=True)
             if args.browser:browser.close();pw.stop()
         finally:
-            if state and proc.poll() is None:
-                try:requests.post(state['origin']+'/api/shutdown',headers={'X-MarVoi-Key':state['token'],'Origin':state['origin']},json={},timeout=4)
-                except Exception:pass
-            if proc.poll() is None:
-                try:proc.wait(timeout=15)
-                except subprocess.TimeoutExpired:proc.terminate();proc.wait()
+            shutdown_test_process(proc,state)
 if __name__=='__main__':main()

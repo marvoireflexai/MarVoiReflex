@@ -35,3 +35,26 @@ def await_connection(proc,session,tmp,timeout=100):
     err=session/'state'/'logs'/'startup-error.txt'
     if err.is_file():print('startup-error:',err.read_text(encoding='utf-8',errors='replace')[-16000:],flush=True)
     raise RuntimeError('Native app did not publish an authenticated connection record.')
+
+
+def shutdown_test_process(proc,state):
+    import requests,subprocess
+    if proc.poll() is not None:return
+    if state:
+        try:
+            requests.post(state['origin']+'/api/shutdown',headers={'X-MarVoi-Key':state['token'],'Origin':state['origin']},json={},timeout=5)
+            proc.wait(timeout=15);return
+        except (requests.RequestException,subprocess.TimeoutExpired):pass
+    try:
+        children=psutil.Process(proc.pid).children(recursive=True)
+    except psutil.Error:children=[]
+    for child in reversed(children):
+        try:child.terminate()
+        except psutil.Error:pass
+    if proc.poll() is None:proc.terminate()
+    try:proc.wait(timeout=8)
+    except subprocess.TimeoutExpired:proc.kill();proc.wait(timeout=8)
+    _,alive=psutil.wait_procs(children,timeout=5)
+    for child in alive:
+        try:child.kill()
+        except psutil.Error:pass

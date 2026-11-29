@@ -1,7 +1,7 @@
 """Real model, opaque filenames, local app API, original bytes and cache reuse."""
 from pathlib import Path
 import argparse, json, os, sys, subprocess, tempfile, time, requests
-from macos_test_boot import launch_env,await_connection
+from macos_test_boot import launch_env,await_connection,shutdown_test_process
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'src'))
 from neural_voice import NeuralVoice
@@ -46,17 +46,19 @@ def main():
                     row['original_bytes_verified']=True
                 report['image_cases'].append(row)
             assert report['image_cases'][-1]['cached']==3
-            # Real ASR -> vision retrieval, not a predetermined filename answer.
-            os.environ['CROSSGEN_DATA_DIR']=tmp
-            os.environ['MARVOI_TTS_DIR']=str((args.exe.resolve().parents[3] if args.exe and sys.platform=='darwin' else ROOT)/'assets/tts/breeze2')
-            tts=NeuralVoice();assert tts.load(),tts.error
-            audio=tts.synthesize('幫我找汽車的照片。')
-            raw=(Path(tmp)/'audio'/audio['id']).read_bytes()
+            # Fixed synthetic input from the previous macOS preview regression.
+            import hashlib
+            raw=(ROOT/'scripts/fixtures/mandarin-task.wav').read_bytes()
+            assert hashlib.sha256(raw).hexdigest()=='0df791dd86fb8cbf12ff5605c655d512f195fe8d3a41e6f4e0b5e1feda4b697a'
             call=post('/api/call/start',{}).json()
             out=post('/api/voice/turn',raw=raw,extra={'Content-Type':'audio/wav','X-Voice-Mode':'task','X-Call-ID':call['call_id']}).json()
             report['voice']={'recognized':out.get('recognized'),'selected':out.get('result',{}).get('selected'),'metrics':out.get('metrics'),'asr':out.get('asr')}
             print('VOICE',json.dumps(report['voice'],ensure_ascii=False),flush=True)
             assert out['result']['selected']==['IMG_4128.jpg'],out
+            assert out.get('audio') and 'Breeze2' in out['audio']['voice'],out
+            assert requests.get(origin+out['audio']['url'],headers=headers,timeout=10).content[:4]==b'RIFF'
+            report['voice']['neural_audio']=True
+            report['voice']['input_fixture']='mandarin-task.wav'
             if args.browser:
                 post('/api/call/end',{})
                 from playwright.sync_api import sync_playwright,expect
@@ -81,10 +83,5 @@ def main():
                     browser.close()
             print('REPORT',json.dumps(report,ensure_ascii=False),flush=True)
         finally:
-            if state and proc.poll() is None:
-                try:requests.post(state['origin']+'/api/shutdown',headers={'X-MarVoi-Key':state['token'],'Origin':state['origin']},json={},timeout=3)
-                except Exception:pass
-            if proc.poll() is None:
-                try:proc.wait(timeout=10)
-                except subprocess.TimeoutExpired:proc.terminate();proc.wait()
+            shutdown_test_process(proc,state)
 if __name__=='__main__':main()
