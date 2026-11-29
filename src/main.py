@@ -1,6 +1,7 @@
 from pathlib import Path
 import argparse,atexit,http.cookies,json,mimetypes,os,re,secrets,shutil,subprocess,sys,threading,time,urllib.parse
-os.environ.update(CUDA_VISIBLE_DEVICES='-1',ROCR_VISIBLE_DEVICES='',GGML_VK_VISIBLE_DEVICES='',OMP_NUM_THREADS='4',MKL_NUM_THREADS='1',OPENBLAS_NUM_THREADS='1',TOKENIZERS_PARALLELISM='false',HF_HUB_OFFLINE='1',TRANSFORMERS_OFFLINE='1')
+from performance import cpu_threads
+os.environ.update(CUDA_VISIBLE_DEVICES='-1',ROCR_VISIBLE_DEVICES='',GGML_VK_VISIBLE_DEVICES='',OMP_NUM_THREADS=str(cpu_threads()),MKL_NUM_THREADS='1',OPENBLAS_NUM_THREADS='1',TOKENIZERS_PARALLELISM='false',HF_HUB_OFFLINE='1',TRANSFORMERS_OFFLINE='1')
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 
 def main():

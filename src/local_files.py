@@ -141,7 +141,7 @@ class LocalFiles:
         self.lock=threading.RLock();self.mode=None;self.roots=[];self.epoch=0;self.worker=None;self.state='disabled';self.count=0;self.skipped=0;self.last_scan=0;self.results={};self.last=None
         try:
             v=json.loads(self.settings.read_text(encoding='utf-8'))
-            if v.get('version')==1 and v.get('mode') in ('personal','drives'):self.set_scope(v['mode'])
+            if v.get('version') in (1,2) and v.get('mode') in ('personal','drives'):self.set_scope(v['mode'],resume=v)
         except (OSError,ValueError,TypeError):pass
     @contextmanager
     def _db(self):
@@ -151,6 +151,8 @@ class LocalFiles:
             with c:
                 c.execute('PRAGMA secure_delete=ON')
                 c.execute('CREATE TABLE IF NOT EXISTS files(path TEXT PRIMARY KEY,name TEXT NOT NULL,folder TEXT NOT NULL,ext TEXT NOT NULL,mtime REAL NOT NULL,size INTEGER NOT NULL,drive TEXT NOT NULL)')
+                if 'scan_id' not in {r[1] for r in c.execute('PRAGMA table_info(files)')}:
+                    c.execute("ALTER TABLE files ADD COLUMN scan_id TEXT NOT NULL DEFAULT ''")
                 c.execute('CREATE INDEX IF NOT EXISTS idx_local_mtime ON files(mtime DESC)')
                 c.execute('CREATE INDEX IF NOT EXISTS idx_local_type ON files(ext,folder,mtime DESC)')
                 yield c
@@ -190,40 +192,47 @@ class LocalFiles:
         return p
     def status(self):
         with self.lock:return {'mode':self.mode,'state':self.state,'indexed':self.count,'skipped':self.skipped,'roots':[{'path':str(p),'kind':k} for p,k in self.roots]}
-    def set_scope(self,mode):
+    def set_scope(self,mode,resume=None):
         if mode not in ('personal','drives',None):raise ValueError('無效搜尋範圍。')
         with self.lock:
             self.epoch+=1;self.mode=None;self.results={};self.last=None;self.roots=[];self.count=0;self.skipped=0
-            self._clear_db()
-            self.settings.unlink(missing_ok=True)
-            if mode is None:self.state='disabled';return self.status()
+            if mode is None:
+                self._clear_db();self.settings.unlink(missing_ok=True);self.state='disabled';return self.status()
             roots=[]
             for p,k in self.discover(mode):
                 p=Path(p).absolute()
                 if plain_path(p) and not self._excluded(p) and safe_stat(p) and all(safe_stat(q,True) for q in p.parents) and all(normal_name(part,True) or part.casefold()=='users' or (self.presentation and part.casefold()=='mvr-presentation') for part in p.parts[1:]):
                     if not any(p==r for r,_ in roots):roots.append((p,k))
-            if not roots:self.state='disabled';raise ValueError('沒有可使用的本機資料夾。')
+            if not roots:
+                self._clear_db();self.settings.unlink(missing_ok=True);self.state='disabled';raise ValueError('沒有可使用的本機資料夾。')
+            saved_roots=[[str(p),k] for p,k in roots]
+            preserve=bool(resume and resume.get('version')==2 and resume.get('mode')==mode and resume.get('roots')==saved_roots and self.db.exists())
+            if not preserve:self._clear_db()
             self.mode=mode;self.roots=roots
-            tmp=self.settings.with_suffix('.tmp');tmp.write_text(json.dumps({'version':1,'mode':mode}),encoding='utf-8');os.replace(tmp,self.settings)
-            self._start_locked()
+            tmp=self.settings.with_suffix('.tmp');tmp.write_text(json.dumps({'version':2,'mode':mode,'roots':saved_roots}),encoding='utf-8');os.replace(tmp,self.settings)
+            self._start_locked(preserve=preserve)
             return self.status()
-    def _start_locked(self):
+    def _start_locked(self,preserve=False):
         self.epoch+=1;e=self.epoch;self.count=0;self.skipped=0;self.state='scanning';self.results={};self.last=None;self.last_scan=time.monotonic()
-        self._clear_db()
+        if not preserve:self._clear_db()
+        else:
+            with self._db() as c:self.count=c.execute('SELECT count(*) FROM files').fetchone()[0]
         self.worker=threading.Thread(target=self._scan,args=(e,list(self.roots)),daemon=True,name='local-file-index');self.worker.start()
     def refresh(self):
         with self.lock:
             if not self.mode:raise PermissionError('請先啟用本機搜尋。')
-            if self.state!='scanning':return self.set_scope(self.mode)
+            if self.state!='scanning':self._start_locked(preserve=True)
             return self.status()
     def _scan(self,e,roots):
-        start=time.monotonic();seen=set();batch=[];examined=0;skipped=0;limited=False
+        start=time.monotonic();seen=set();batch=[];examined=0;skipped=0;limited=False;scan_id=secrets.token_hex(12)
         def flush():
             with self.lock:
                 if e!=self.epoch:return False
                 if batch:
-                    with self._db() as c:c.executemany('INSERT OR IGNORE INTO files VALUES (?,?,?,?,?,?,?)',batch)
-                    self.count+=len(batch);batch.clear()
+                    with self._db() as c:
+                        c.executemany('INSERT INTO files(path,name,folder,ext,mtime,size,drive,scan_id) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(path) DO UPDATE SET name=excluded.name,folder=excluded.folder,ext=excluded.ext,mtime=excluded.mtime,size=excluded.size,drive=excluded.drive,scan_id=excluded.scan_id',batch)
+                        self.count=c.execute('SELECT count(*) FROM files').fetchone()[0]
+                    batch.clear()
                 self.skipped=skipped
                 return True
         try:
@@ -254,14 +263,18 @@ class LocalFiles:
                                 else:skipped+=1
                             elif stat.S_ISREG(s.st_mode) and normal_name(entry.name) and p.suffix.casefold() in EXT:
                                 # Index metadata only. All reads are separately revalidated.
-                                batch.append((str(p),entry.name,kind,p.suffix.casefold(),s.st_mtime,s.st_size,p.drive.upper()))
+                                batch.append((str(p),entry.name,kind,p.suffix.casefold(),s.st_mtime,s.st_size,p.drive.upper(),scan_id))
                                 if len(batch)>=256 and not flush():return
                         if limited:break
                 except OSError:skipped+=1
                 if batch and not flush():return
             if not flush():return
             with self.lock:
-                if e==self.epoch:self.state='partial' if limited else 'complete'
+                if e==self.epoch:
+                    with self._db() as c:
+                        if not limited:c.execute('DELETE FROM files WHERE scan_id<>?',(scan_id,))
+                        self.count=c.execute('SELECT count(*) FROM files').fetchone()[0]
+                    self.state='partial' if limited else 'complete'
         except Exception:
             with self.lock:
                 if e==self.epoch:self.state='error'
@@ -319,7 +332,9 @@ class LocalFiles:
                 q,offset,e=self.last
                 if e!=self.epoch:raise ValueError('索引已更新，請重新搜尋。')
             else:
-                q=parse_query(text,visual);offset=0;e=self.epoch
+                q=parse_query(text,visual);offset=0
+                if self.state!='scanning' and time.monotonic()-self.last_scan>60:self._start_locked(preserve=True)
+                e=self.epoch
                 self.last=None
             if q['scope'] and not any(k==q['scope'] for _,k in self.roots):raise ValueError('指定資料夾尚未授權或不存在。')
             if q['drive'] and not any(p.drive.upper()==q['drive'] for p,_ in self.roots):raise ValueError('指定磁碟尚未授權。')
@@ -351,7 +366,10 @@ class LocalFiles:
                 with self.lock:
                     if e!=self.epoch:raise PermissionError('搜尋已取消。')
                     p=self.checked(path);st=p.stat()
-                    if st.st_mtime!=mtime or st.st_size!=size:raise ValueError('檔案已變更')
+                    if st.st_mtime!=mtime or st.st_size!=size:
+                        mtime,size=st.st_mtime,st.st_size
+                        if q['lo'] is not None and not q['lo']<=mtime<q['hi']:continue
+                        with self._db() as c:c.execute('UPDATE files SET mtime=?,size=? WHERE path=?',(mtime,size,path))
                     if q['visual']:
                         if not classifier:raise RuntimeError('視覺模型尚未就緒')
                         data=self.read_bytes(p,32*1024**2)

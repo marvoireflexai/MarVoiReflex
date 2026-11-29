@@ -1,5 +1,5 @@
 """Local Taiwanese Mandarin neural speech; never sends text or audio off-device."""
-import os, secrets, time, wave, threading
+import os, re, secrets, time, wave, threading
 from pathlib import Path
 from app_paths import bundle_root, data_root
 
@@ -37,6 +37,11 @@ class NeuralVoice:
         if not self.load():
             return None
         import numpy as np
+        # The zh-TW lexicon does not pronounce every English token. Use explicit
+        # spoken equivalents for common product and task vocabulary.
+        words={'marvoireflex':'行銷語音助理','pdf':'ＰＤＦ 文件','word':'文書文件','excel':'試算表','powerpoint':'簡報','ppt':'簡報'}
+        text=re.sub(r'(?i)\b(?:marvoireflex|pdf|word|excel|powerpoint|ppt)\b',lambda m:words[m[0].casefold()],text)
+        text=text.replace('ＰＤＦ 文件','文件')
         text = text.strip()[:220]
         if not text:
             return None

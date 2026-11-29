@@ -65,6 +65,7 @@ async function refreshLocalStatus(){
   finally{localPolling=false;}
 }
 async function changeLocalScope(mode){
+  if(mode==='personal'&&!window.confirm('允許唯讀搜尋個人桌面、下載、文件、圖片及帳號資料夾？索引保存在本機，不會傳送檔案。'))return;
   if(mode==='drives'&&!window.confirm('授權搜尋本機固定及外接磁碟中目前帳號可讀取的常見文件、圖片和媒體。排除系統與常見敏感位置；資料不會傳至雲端。此功能為唯讀。是否啟用？'))return;
   if(mode===null&&!window.confirm('停用本機搜尋並清除本機檔案索引及結果，不會刪除原始檔案。是否繼續？'))return;
   try{
@@ -75,6 +76,7 @@ async function changeLocalScope(mode){
   }catch(e){showTaskStatus(shortError(e));}
 }
 $('localPersonal').onclick=()=>changeLocalScope('personal');
+$('callLocalConsent').onclick=async()=>{await changeLocalScope('personal');const s=await api('/api/local/status',{}, {method:'GET'});if(s.mode){$('callLocalConsent').hidden=true;$('callTaskStatus').textContent='已授權，索引建立中。請稍後再說一次搜尋條件。';$('callTaskStatus').hidden=false;}};
 $('localDrives').onclick=()=>changeLocalScope('drives');
 $('localRevoke').onclick=()=>changeLocalScope(null);
 $('localRefresh').onclick=async()=>{try{paintLocalStatus(await api('/api/local/refresh'));typedSequence++;$('localNext').hidden=true;$('localPreview').hidden=true;showTaskStatus('正在重新建立索引。');}catch(e){showTaskStatus(shortError(e));}};
@@ -193,7 +195,7 @@ async function flushVoice(force=false){
     while(true){try{value=await api('/api/voice/turn',wav,{headers:{'Content-Type':'audio/wav','X-Voice-Mode':modeAtStart,'X-Call-ID':id},signal:controller.signal});break;}catch(e){if(e.status===409&&e.message==='BUSY'&&performance.now()-retryBegan<8000){await new Promise(r=>setTimeout(r,180));continue;}throw e;}}
     if(!callActive||epoch!==voiceRuntime.epoch||id!==voiceRuntime.callId)return;
     if(value.status==='cancelled'||value.status==='no_speech'){voiceRuntime.busy=false;if(value.status==='no_speech')$('callTranscript').textContent=language==='zh'?'沒有辨識到清楚語音，請再說一次。':'No clear speech detected. Try again.';liveStatus(callMuted?'muted':'listening');return;}
-    paintSearchProgress(null);$('callTranscript').textContent=value.recognized;
+    paintSearchProgress(null);$('callTranscript').textContent=value.recognized;$('callLocalConsent').hidden=!value.result?.needs_local_consent;
     if(value.result?.mode==='task'){
       applyTask(value.result);
       renderFileCards(value.result.file_results||[],$('callFiles'));
@@ -231,7 +233,7 @@ async function flushVoice(force=false){
   finally{if(epoch===voiceRuntime.epoch){if(!voiceRuntime.speaking)voiceRuntime.abort=null;voiceRuntime.busy=false;if(callActive&&!voiceRuntime.speaking&&voiceRuntime.state!=='error')liveStatus(callMuted?'muted':'listening');}}
 }
 startCall=async function(){
-  if(!liveReady||callActive)return;const epoch=++voiceRuntime.epoch;callActive=true;callMuted=false;callEnded=false;liveStatus('loading');$('callTranscript').textContent='';$('callTaskStatus').hidden=true;$('callTaskView').hidden=true;$('callFiles').replaceChildren();$('callFiles').hidden=true;
+  if(!liveReady||callActive)return;const epoch=++voiceRuntime.epoch;callActive=true;callMuted=false;callEnded=false;$('callLocalConsent').hidden=true;liveStatus('loading');$('callTranscript').textContent='';$('callTaskStatus').hidden=true;$('callTaskView').hidden=true;$('callFiles').replaceChildren();$('callFiles').hidden=true;
   try{
     const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});if(!callActive||epoch!==voiceRuntime.epoch){stream.getTracks().forEach(t=>t.stop());return;}voiceRuntime.stream=stream;
     const ctx=new AudioContext({sampleRate:16000});voiceRuntime.ctx=ctx;await ctx.resume();await ctx.audioWorklet.addModule('/audio-worklet.js');const source=ctx.createMediaStreamSource(stream),node=new AudioWorkletNode(ctx,'marvoi-pcm'),sink=ctx.createGain();sink.gain.value=0;source.connect(node);node.connect(sink);sink.connect(ctx.destination);node.port.onmessage=e=>audioFrame(e.data);voiceRuntime.source=source;voiceRuntime.node=node;voiceRuntime.sink=sink;

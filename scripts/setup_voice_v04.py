@@ -12,14 +12,14 @@ def main():
     root=args.app_root.resolve()/'assets'
     if args.tts:
         print('Review terms at https://huggingface.co/MediaTek-Research/Breeze2-VITS-onnx ; no model redistribution is performed.')
-        snapshot_download('MediaTek-Research/Breeze2-VITS-onnx',
+        snapshot_download('MediaTek-Research/Breeze2-VITS-onnx', revision='4592eb1dc4222707c7a6482d3df4bc263c441041',
             local_dir=root/'tts'/'breeze2',
             allow_patterns=['breeze2-vits.onnx','tokens.txt','lexicon.txt','README.md'])
     if args.asr!='none':
         repo={'turbo':'mobiuslabsgmbh/faster-whisper-large-v3-turbo',
               'medium':'Systran/faster-whisper-medium'}[args.asr]
         name='faster-whisper-large-v3-turbo' if args.asr=='turbo' else 'faster-whisper-medium'
-        snapshot_download(repo, local_dir=root/'asr'/name,
+        snapshot_download(repo, revision='0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf' if args.asr=='turbo' else None, local_dir=root/'asr'/name,
             allow_patterns=['*.json','*.bin','*.txt','*.model','README.md','LICENSE*'])
     print('Setup finished. Restart MarVoiReflex to load the installed local weights.')
 if __name__=='__main__':

@@ -109,8 +109,8 @@ class Runtime:
         if not workspace_request(text):
             if self.local_files.mode and wants_search(text):
                 return self.local_search(text)
-            if not self.local_files.mode and wants_search(text) and re.search(r'本機|電腦|桌面|下載|磁碟|[A-Za-z]槽|文件資料夾|圖片資料夾',text):
-                return {'status':'clarify','mode':'task','text':'請先在任務頁啟用本機檔案搜尋，一次授權後不必匯入檔案。','preserve_pending':True}
+            if not self.local_files.mode and wants_search(text) and (re.search(r'本機|電腦|桌面|下載|磁碟|[A-Za-z]槽|文件資料夾|圖片資料夾|報價單|合約|簡報|PDF|Word|Excel|PPT',text,re.I) or not task.catalog()):
+                return {'status':'clarify','mode':'task','text':'請先啟用本機檔案搜尋，一次授權後不必匯入檔案。','needs_local_consent':True,'preserve_pending':True}
             if self.local_files.mode and blocked_request(text):
                 return {'status':'clarify','mode':'task','text':'本機檔案搜尋目前為唯讀。若要整理已匯入素材，請明確指定工作區；原始磁碟檔案不會被修改。','preserve_pending':True}
         if is_visual_search(text):
