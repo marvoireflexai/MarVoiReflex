@@ -1,0 +1,58 @@
+{
+  "date": "2026-11-30",
+  "environment": "Windows x64, 31 GiB RAM, 20 physical CPU cores, CPU-only",
+  "actual_source_http": {
+    "startup_s": 0.328,
+    "synthetic_only": true,
+    "asr_text": "幫我找春季活動的文案。",
+    "asr": "sensevoice-readonly",
+    "selected": [
+      "春季活動_社群文案.txt"
+    ],
+    "asr_s": 0.1741183,
+    "tool_s": 0.0043724,
+    "tts_s": 0.7774762,
+    "server_total_s": 1.1357169,
+    "text_search": true,
+    "document_content_search": true,
+    "byte_identical_download": true,
+    "mutation_denied": true,
+    "neural_audio": true
+  },
+  "core_regression": "3/3",
+  "document_regression": "1/1 (TXT, DOCX, XLSX, PPTX and PDF content, original file bytes and revoke)",
+  "asr_trials": [
+    {
+      "expected": "幫我找昨天的報價單。",
+      "actual": "幫我找昨天的報價單。",
+      "engine": "sensevoice-readonly",
+      "seconds": 0.249723
+    },
+    {
+      "expected": "請幫我搜尋桌面的 PDF 文件。",
+      "actual": "請幫我搜尋桌面的檔案檔案。",
+      "engine": "sensevoice-readonly",
+      "seconds": 0.0623736,
+      "limitation": "TTS maps PDF to 文件; not a valid PDF-specific recognition test."
+    },
+    {
+      "expected": "找出所有的圖片。",
+      "actual": "匯出所有的圖片",
+      "engine": "whisper",
+      "seconds": 9.266985,
+      "failed": true
+    },
+    {
+      "expected": "幫我找上週的提案簡報。",
+      "actual": "幫我找上週的提案簡報。",
+      "engine": "sensevoice-readonly",
+      "seconds": 0.1307504
+    }
+  ],
+  "limitations": [
+    "Synthetic speech only, not real microphone",
+    "Not whole-drive or large corpus latency",
+    "Restricted preview does not run chat/vision LLM",
+    "No GPU, 8GB or macOS validation"
+  ]
+}

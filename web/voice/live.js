@@ -323,6 +323,12 @@ async function initialize(){
     catch(e){loadingText='正在等待本機服務：'+shortError(e);$('compact').querySelector('.state span:last-child').textContent=loadingText;await new Promise(r=>setTimeout(r,1000));continue;}
     if(status.error)throw new Error(status.error);
     loadingText=status.phase||'正在準備本機模型…';
+    if(status.search_only){
+      document.documentElement.dataset.searchOnly='true';
+      $('localTitle').textContent='快速檔案搜尋 · 唯讀預覽';
+      $('localScopeNote').textContent='不載入聊天或視覺模型；可用語音搜尋授權範圍內的檔名及文件內容。';
+      $('import').hidden=true;$('demo').hidden=true;
+    }
     if(status.presentation){
       $('localTitle').textContent='成果展示 · 合成素材';
       $('localScopeNote').textContent='獨立展示環境，只包含六個合成檔案。搜尋與模型推論均真實執行，不讀取個人磁碟。';
@@ -330,7 +336,7 @@ async function initialize(){
       document.documentElement.dataset.presentation='true';
     }
     if(status.ready){
-      liveReady=true;C.zh.ready='就緒';C.en.ready='Ready';C.zh.label='本機';C.en.label='Local';$('open').disabled=false;copy();syncTextControls();
+      liveReady=true;C.zh.ready=status.search_only?'快速搜尋就緒':'就緒';C.en.ready=status.search_only?'Search ready':'Ready';C.zh.label='本機';C.en.label='Local';$('open').disabled=false;copy();syncTextControls();
       if($('taskInput').value.trim())showTaskStatus('模型已就緒，任務文字已保留，請送出。');
       try{await refreshAssets();}catch(e){showTaskStatus('素材清單載入失敗：'+shortError(e));}
       return;

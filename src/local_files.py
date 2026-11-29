@@ -103,15 +103,26 @@ def parse_query(text,visual=False,clock=None):
     locations=[k for k,v in FOLDERS.items() if (v in text and (k in ('desktop','downloads') or re.search(v+r'(?:資料夾|目錄)',text)))]
     if len(locations)>1:raise ValueError('一次請指定一個搜尋位置。')
     scope=locations[0] if locations else None
-    ext=re.search(r'(?<![A-Za-z])\.?(pdf|docx?|xlsx?|pptx?|psd|ai|png|jpe?g|webp|txt|md|csv|mp4|mov|mp3|wav|heic|gif)(?![A-Za-z])',text,re.I)
+    type_text=re.sub(r'[「“"]([^」”"]{1,100})[」”"]','',text)
+    ext=re.search(r'(?<![A-Za-z])\.?(pdf|docx?|xlsx?|pptx?|psd|ai|png|jpe?g|webp|txt|md|csv|mp4|mov|mp3|wav|heic|gif)(?![A-Za-z])',type_text,re.I)
     extensions={'.'+ext[1].lower()} if ext else None
     if not extensions:
-        if re.search(r'圖片|照片|相片|圖檔|海報|主視覺',text):extensions=IMAGE|{'.gif','.bmp','.tif','.tiff','.heic','.svg'}
-        elif re.search(r'簡報|投影片',text):extensions={'.ppt','.pptx','.odp'}
-        elif re.search(r'試算表|表格',text):extensions={'.xls','.xlsx','.csv','.ods'}
-        elif re.search(r'影片|影音',text):extensions={'.mp4','.mov','.m4v','.avi','.mkv'}
-        elif re.search(r'文案|文字檔',text):extensions={'.txt','.md','.docx','.doc'}
-        elif re.search(r'文件',text):extensions={'.pdf','.doc','.docx','.txt','.md','.rtf','.odt'}
+        if re.search(r'圖片|照片|相片|圖檔|海報|主視覺',type_text):extensions=IMAGE|{'.gif','.bmp','.tif','.tiff','.heic','.svg'}
+        elif re.search(r'簡報|投影片',type_text):extensions={'.ppt','.pptx','.odp'}
+        elif re.search(r'試算表|表格',type_text):extensions={'.xls','.xlsx','.csv','.ods'}
+        elif re.search(r'影片|影音',type_text):extensions={'.mp4','.mov','.m4v','.avi','.mkv'}
+        elif re.search(r'文案|文字檔',type_text):extensions={'.txt','.md','.docx','.doc'}
+        elif re.search(r'文件',type_text):extensions={'.pdf','.doc','.docx','.txt','.md','.rtf','.odt'}
+    from document_search import DOC_EXT
+    content_query=None
+    content_match=re.search(r'內容(?:包含|含有|有|提到|出現)\s*[「“"]([^」”"]{1,100})[」”"]',text)
+    if content_match:
+        content_query=content_match[1].strip()
+        if not content_query:raise ValueError('請提供文件內容關鍵字。')
+        if not ext and not re.search(r'圖片|照片|相片|圖檔|海報|主視覺|簡報|投影片|試算表|表格|影片|影音|文案|文字檔',type_text):extensions=DOC_EXT
+        if extensions and not (extensions&DOC_EXT):raise ValueError('此檔案類型不支援文件內容搜尋。')
+        extensions=(extensions&DOC_EXT) if extensions else DOC_EXT
+        visual=False
     if visual:extensions=IMAGE
     quoted=re.search(r'[「“"]([^」”"]{1,100})[」”"]',text)
     explicit_name=bool(re.search(r'檔名|檔案名稱|名稱包含',text))
@@ -130,8 +141,9 @@ def parse_query(text,visual=False,clock=None):
             if ext:keyword=re.sub(r'(?<![A-Za-z])\.?'+re.escape(ext[1])+r'(?![A-Za-z])','',keyword,flags=re.I)
         keyword=keyword.strip(' ，。！？?!「」"')
         if not quoted and not explicit_name:keyword=re.sub(r'(?:給我看|讓我看看|可以嗎|好嗎|嗎|呢)$','',keyword).strip()
+    if content_query:keyword=''
     if keyword and len(keyword)>100:raise ValueError('請縮短檔名搜尋條件。')
-    return {'keyword':keyword.casefold(),'extensions':extensions,'scope':scope,'drive':drive[1].upper()+':' if drive else None,'lo':lo,'hi':hi,'visual':visual,'query':text}
+    return {'keyword':keyword.casefold(),'extensions':extensions,'scope':scope,'drive':drive[1].upper()+':' if drive else None,'lo':lo,'hi':hi,'visual':visual,'query':text,'content_query':content_query}
 
 class LocalFiles:
     def __init__(self,root,excluded=(),discover=discover_roots,max_entries=500000,max_seconds=120,presentation=False):
@@ -374,6 +386,11 @@ class LocalFiles:
                         if not classifier:raise RuntimeError('視覺模型尚未就緒')
                         data=self.read_bytes(p,32*1024**2)
                 reason='';match='yes'
+                if q.get('content_query'):
+                    from document_search import extract_document,normalize,MAX_BYTES
+                    data=self.read_bytes(p,MAX_BYTES)
+                    if normalize(q['content_query']) not in normalize(extract_document(data,ext)):continue
+                    reason='文件內容包含指定關鍵字'
                 if q['visual']:
                     def check_search():
                         if progress:progress.check()
@@ -389,6 +406,9 @@ class LocalFiles:
                 results.append({'id':rid,'name':name,'path':str(p),'match':match,'reason':reason,'previewable':ext in ('.txt','.md','.csv'),'mtime':mtime,'size':size})
             except SearchCancelled:raise
             except (OSError,ValueError,RuntimeError):errors+=1
+            except Exception:
+                if q.get('content_query'):errors+=1
+                else:raise
             finally:
                 if q['visual'] and progress:progress.step(v)
         if progress:progress.check()
@@ -402,6 +422,7 @@ class LocalFiles:
         if q['visual']:
             text+=' 圖片依內容辨識；需確認項目不視為確定命中。'
             if cached:text+=f' 本次重用 {cached} 張辨識結果。'
+        if q.get('content_query'):text+=' 已搜尋此批文件可提取的文字內容；掃描 PDF、加密文件與超出上限的文件可能無法辨識。'
         if q['lo'] is not None:text+=' 日期依最後修改時間判定。'
         if errors:text+=f' {errors} 個檔案已變更、無法讀取或辨識失敗。'
         if more:text+=' 可繼續搜尋下一批。'

@@ -6,10 +6,13 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument('--app-root',required=True,type=Path)
     p.add_argument('--asr',choices=['turbo','medium','none'],default='turbo')
+    p.add_argument('--sensevoice',action='store_true',help='Download the fast multilingual local ASR model.')
     p.add_argument('--tts',action='store_true',help='Download upstream Breeze2 model after reviewing upstream terms.')
     args=p.parse_args()
     from huggingface_hub import snapshot_download
     root=args.app_root.resolve()/'assets'
+    if args.sensevoice:
+        snapshot_download('csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17',revision='2365baeacb507f821a0c8120fcee3d484dba7a07',local_dir=root/'asr'/'sensevoice-small',allow_patterns=['model.int8.onnx','tokens.txt','LICENSE','README.md'])
     if args.tts:
         print('Review terms at https://huggingface.co/MediaTek-Research/Breeze2-VITS-onnx ; no model redistribution is performed.')
         snapshot_download('MediaTek-Research/Breeze2-VITS-onnx', revision='4592eb1dc4222707c7a6482d3df4bc263c441041',

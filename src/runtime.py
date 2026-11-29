@@ -12,7 +12,7 @@ from search_progress import SearchProgress,SearchCancelled
 
 class Runtime:
     def __init__(self,presentation_files=None):
-        self.presentation=presentation_files is not None
+        self.presentation=presentation_files is not None;self.search_only=os.environ.get("MARVOI_SEARCH_ONLY")=="1"
         self.root=data_root();self.root.mkdir(parents=True,exist_ok=True);self.services=Services();self.voice=VoiceEngine();self.ready=False;self.error=None;self.phase='正在準備本機模型…';self.op_lock=threading.RLock();self.state_lock=threading.RLock();self.call_id=None;self.generation=0;self.speech_chunks=None;self.speech_lock=threading.RLock();self.chat_history=[];self.close_timer=None;self.client_attached=False
         if self.presentation:
             from presentation import roots_for
@@ -22,6 +22,10 @@ class Runtime:
         self.local_vision=None;self.result_files=ResultFiles(self.root,self.local_files);self.search_progress=SearchProgress()
     def start(self):
         try:
+            if self.search_only:
+                from search_preview import SearchOnlyAssistant
+                self.assistant=SearchOnlyAssistant();self.vision_search=None;self.semantic_assets=None
+                self.ready=True;self.phase="就緒 · 快速唯讀搜尋";return
             self.services.start(lambda phase:setattr(self,'phase',phase))
             from assistant_modes import Assistant
             from intent import Planner
@@ -62,6 +66,8 @@ class Runtime:
         p=self.root/'logs'/'latency.jsonl';p.parent.mkdir(exist_ok=True)
         with p.open('a',encoding='utf-8') as f:f.write(json.dumps(value,ensure_ascii=False)+'\n')
     def chat(self,user):
+        if self.search_only:
+            return {"status":"chat","mode":"chat","text":"我是本機快速搜尋預覽。你可以請我搜尋檔案；自由對話與圖片理解需啟動完整模式。","executed":False}
         from semantics import MOVE,READ,SEARCH
         if re.search(MOVE+'|'+READ+'|'+SEARCH,user) and re.search(r'檔案|素材|圖片|文案|資料夾',user):
             return {'status':'chat','mode':'chat','text':'請切到交辦，我會先顯示預覽。','executed':False,'llm_s':0}
@@ -82,6 +88,12 @@ class Runtime:
             except SearchCancelled as e:return {'status':'cancelled','mode':'task','text':str(e),'selected':[]}
 
     def _task(self,text):
+        if self.search_only:
+            if blocked_request(text) or workspace_request(text):return {"status":"refused","mode":"task","text":"快速搜尋預覽只提供本機唯讀檔案搜尋。"}
+            if text.strip().rstrip("。！？") in ("繼續搜尋","繼續搜尋下一批","搜尋下一批","下一批"):return self.local_search("",True)
+            if not wants_search(text):return {"status":"clarify","mode":"task","text":"請說要搜尋的檔案名稱、類型、日期或文件內容。"}
+            if not self.local_files.mode:return {"status":"clarify","mode":"task","text":"請先啟用個人檔案搜尋。","needs_local_consent":True}
+            return self.local_search(text)
         from flow import paths_in,ScopeError
         from semantics import analyze
         task=self.assistant.task;task.clock=date.today();task.planner.clock=date.today()
@@ -153,7 +165,10 @@ class Runtime:
             if not continuation:
                 q=parse_query(text)
                 explicit=bool(re.search(r'檔名|檔案名稱|名稱包含|\.[A-Za-z0-9]{2,5}\b',text))
-                visual=not explicit and (is_visual_search(text) or bool(q['keyword'] and q['extensions'] and q['extensions']&LOCAL_IMAGES))
+                visual=not q.get('content_query') and not explicit and (is_visual_search(text) or bool(q['keyword'] and q['extensions'] and q['extensions']&LOCAL_IMAGES))
+                if self.search_only and visual:
+                    # No vision model in this mode. Do not imply image content was recognized.
+                    return {'status':'clarify','mode':'task','text':'快速搜尋預覽不具圖片內容理解；請指定圖片檔名或啟動完整模式。'}
                 if visual and not self.local_vision:return {'status':'clarify','mode':'task','text':'目前模型不支援圖片內容搜尋，可使用檔名條件。','preserve_pending':True}
             # Search cannot execute or modify files. Invalidate any old workspace confirmation.
             task=self.assistant.task
@@ -231,6 +246,8 @@ class Runtime:
         # Chat can route explicit file commands; questions about how to work stay in chat.
         if re.search(r'怎麼|如何|為什麼|什麼意思|教我',text):return False
         from local_files import wants_search
+        from fast_asr import fast_readonly
+        if fast_readonly(text):return True
         if wants_search(text) and re.search(r'報價單|合約|簡報|投影片|試算表|Excel|Word|PPT|影片|音檔|下載|電腦|本機|桌面|檔名',text,re.I):return True
         if text.strip().rstrip('。！!') in ('繼續搜尋','繼續搜尋下一批','搜尋下一批','下一批'):return True
         if re.search(r'^我(?:有|的).*(?:哪些|哪幾|什麼).*(?:圖片|照片|文件|文案|檔案|素材)',text):return True
@@ -249,7 +266,7 @@ class Runtime:
             # Automatic read/preview only. All changes still require existing plan confirmation.
             task_mode=mode=='task' or self.is_voice_task(asr['text'])
             if task_mode and mode=='chat' and asr.get('engine')=='moonshine':
-                asr=self.voice.transcribe(content,verify=True)
+                asr=self.voice.transcribe(content,verify=True,force_precise=True)
                 if not self.current(call_id,generation):return {'status':'cancelled','turn_id':turn_id}
             start=time.perf_counter()
             if task_mode:

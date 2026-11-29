@@ -2,18 +2,21 @@ from pathlib import Path
 import io,json,os,re,secrets,threading,time,wave
 from performance import cpu_threads
 from neural_voice import NeuralVoice
+from fast_asr import FastASR,fast_readonly
 from app_paths import bundle_root,data_root
 from speech_pipeline import MoonshineAdapter,normalized,speech_present
 
 class VoiceEngine:
-    def __init__(self):self.model=None;self.lock=threading.RLock();self.load_s=0;self.voice_name=None;self.moonshine=MoonshineAdapter();self.moonshine_ready=False;self.asr_name="faster-whisper-small int8 CPU";self.initialized=False;self.neural=NeuralVoice()
+    def __init__(self):self.model=None;self.lock=threading.RLock();self.load_s=0;self.voice_name=None;self.moonshine=MoonshineAdapter();self.moonshine_ready=False;self.asr_name="faster-whisper-small int8 CPU";self.initialized=False;self.neural=NeuralVoice();self.fast=FastASR();self.fast_ready=False
     def ensure(self):
         with self.lock:
             if self.initialized:return
             from opencc import OpenCC
             started=time.perf_counter();self.converter=OpenCC('s2twp')
+            self.fast_ready=self.fast.load()
             self.moonshine_ready=self.moonshine.load()
-            if self.moonshine_ready:self.asr_name='moonshine-zh-tiny-streaming + whisper fallback'
+            if self.fast_ready:self.asr_name=self.fast.name+' / Whisper fallback'
+            elif self.moonshine_ready:self.asr_name='moonshine-zh-tiny-streaming + whisper fallback'
             else:self.ensure_whisper()
             self.load_s=time.perf_counter()-started
             if self.neural.load():self.voice_name=self.neural.name
@@ -31,7 +34,7 @@ class VoiceEngine:
         model=next((p for p in candidates if (p/'model.bin').is_file()),None)
         if model is None:raise FileNotFoundError('沒有可用的本機語音辨識權重。')
         self.model=WhisperModel(str(model),device='cpu',compute_type='int8',cpu_threads=cpu_threads(),num_workers=1,local_files_only=True)
-        self.asr_name=model.name+' int8 CPU'
+        self.asr_name=(self.fast.name+' / ' if self.fast_ready else '')+model.name+' int8 CPU'
     def reset_stream(self):self.moonshine.reset()
     def close(self):self.moonshine.close();self.moonshine_ready=False;self.initialized=False
     def partial(self,content,key):
@@ -59,7 +62,7 @@ class VoiceEngine:
             self.voice_name=next((x for x in items if 'Hanhan' in x),items[0]);return items
         finally:
             token=None;speaker=None;pythoncom.CoUninitialize()
-    def transcribe(self,content,verify=False):
+    def transcribe(self,content,verify=False,force_precise=False):
         self.ensure()
         import numpy as np
         from faster_whisper.audio import decode_audio
@@ -74,7 +77,16 @@ class VoiceEngine:
         # Endpoint detection already trims silence. Avoid a second hard VAD veto.
         if peak>0:audio=np.clip(audio*min(12.0,0.8/peak),-1,1)
         primary=''
-        if self.moonshine_ready:
+        if self.fast_ready and not force_precise:
+            try:
+                if not speech_present(audio):return result('','silero-vad')
+                primary=self.converter.convert(self.fast.decode(audio)).strip()
+                if fast_readonly(primary):return result(primary,'sensevoice-readonly')
+                # The restricted preview can offer clarification without a full Whisper model.
+                if os.environ.get('MARVOI_SEARCH_ONLY')=='1' and primary:
+                    return result(primary,'sensevoice-preview',True)
+            except Exception:primary=''
+        if self.moonshine_ready and not primary:
             try:primary=self.converter.convert(self.moonshine.final(audio) or '').strip()
             except Exception:primary=''
         # Moonshine is an optional partial transcript aid; final transcript uses Whisper.
@@ -95,7 +107,7 @@ class VoiceEngine:
             if parts and all(x.no_speech_prob>.85 and x.avg_logprob<-1 for x in parts):text=''
             return result(text,'whisper',low,primary if primary and normalized(primary)!=normalized(text) else None)
         except Exception:
-            if primary:return result(primary,'moonshine',True)
+            if primary:return result(primary,'unverified',True)
             raise
     def synthesize(self,text):
         text=re.sub(r'[`#*_]+','',text).strip()

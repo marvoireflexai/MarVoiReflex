@@ -12,7 +12,7 @@ MarVoiReflex 協助小型商家的社群行銷人員，以中文語音或文字�
 
 ## v0.4 核心重構（開發預覽，尚未發布安裝包）
 
-本次更換語音輸出、改善低音量語音收錄、支援本機 Whisper Turbo / Medium 權重、自適應 CPU 執行緒，以及自然語言檔名搜尋。現有 v0.3.3 安裝包尚未包含這些更新。請見 [v0.4 開發預覽](docs/v04-preview.md)。
+本次加入 SenseVoice 快速唯讀語音搜尋、Breeze2 神經語音、自然語言檔名與文件內容搜尋、自適應 CPU 執行緒，以及不載入 Gemma/MCP 的快速唯讀預覽。Windows Python 3.12 使用者可雙擊 scripts/Start-Search-Preview.cmd。完整模式仍支援原有模型資產，且尚未全面驗收。現有 v0.3.3 安裝包尚未包含這些更新。請見 [v0.4 開發預覽](docs/v04-preview.md)。
 
 ## macOS 預覽版｜Apple Silicon / Intel
 
