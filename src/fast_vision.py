@@ -3,12 +3,14 @@
 Vectors and query cache are in memory and scoped to the current authorization.
 Similarity is a retrieval heuristic, not an assertion of object identity.
 """
-import os, re, io, hashlib, threading
+import os, re, io, hashlib, threading, sys
 from collections import OrderedDict
 from pathlib import Path
 from app_paths import bundle_root
 
-REVISION='ba1f3b0843f24bc5417d38e19c37b287d719b2f4'
+USE_FP32=sys.platform=='darwin' or os.environ.get('MARVOI_VISION_FP32')=='1'
+VISION_FILE='onnx/vision_model.onnx' if USE_FP32 else 'onnx/vision_model_int8.onnx'
+REVISION='ba1f3b0843f24bc5417d38e19c37b287d719b2f4'+('-fp32-vision' if USE_FP32 else '')
 def subject(query):
     q=query.strip().rstrip('。！？?!， ')
     q=re.sub(r'^(?:(?:請|麻煩|可以|能不能|幫我|幫忙|先)\s*)*(?:找出|找一下|找找|找|搜尋|搜索|尋找|列出|查找|查詢|篩選|挑出)\s*','',q)
@@ -18,7 +20,7 @@ def subject(query):
     return q
 
 class FastVision:
-    name='SigLIP 2 INT8'
+    name='SigLIP 2 (FP32 vision / INT8 text)' if USE_FP32 else 'SigLIP 2 INT8'
     def __init__(self):
         self.root=Path(os.environ.get('MARVOI_VISION_DIR',str(bundle_root()/'assets'/'vision'/'siglip2')))
         self.lock=threading.RLock()
@@ -26,7 +28,7 @@ class FastVision:
         self.cache=OrderedDict();self.queries=OrderedDict()
         self.error=''
     def available(self):
-        return all((self.root/p).is_file() for p in ('onnx/text_model_int8.onnx','onnx/vision_model_int8.onnx','tokenizer.json'))
+        return all((self.root/p).is_file() for p in ('onnx/text_model_int8.onnx',VISION_FILE,'tokenizer.json'))
     def load(self):
         with self.lock:
             if self.text_session is not None and self.image_session is not None:return True
@@ -37,7 +39,7 @@ class FastVision:
                 so=ort.SessionOptions();so.intra_op_num_threads=min(4,max(1,os.cpu_count() or 2));so.inter_op_num_threads=1
                 t=Tokenizer.from_file(str(self.root/'tokenizer.json'));t.enable_padding(length=64,pad_id=0,pad_token='<pad>');t.enable_truncation(max_length=64)
                 a=ort.InferenceSession(str(self.root/'onnx/text_model_int8.onnx'),sess_options=so,providers=['CPUExecutionProvider'])
-                b=ort.InferenceSession(str(self.root/'onnx/vision_model_int8.onnx'),sess_options=so,providers=['CPUExecutionProvider'])
+                b=ort.InferenceSession(str(self.root/VISION_FILE),sess_options=so,providers=['CPUExecutionProvider'])
                 self.tokenizer=t;self.text_session=a;self.image_session=b;self.error=''
                 return True
             except Exception as e:

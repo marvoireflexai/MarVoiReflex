@@ -9,7 +9,7 @@ if [[ "$(/usr/bin/uname -m)" != "$(cat architecture.txt)" ]]; then
   exit 1
 fi
 if ! /bin/bash ./download_macos_preview_models.sh --verify-only; then
-  echo '首次使用需下載約 775 MB 語音與圖片模型。OCR 已內建。'
+  echo '首次使用需下載約 1.05 GB 語音與圖片模型。OCR 已內建。'
   echo '模型來源：SenseVoice、Breeze2-VITS、SigLIP 2；權重由上游下載而非隨 App 重散布。'
   echo 'https://huggingface.co/MediaTek-Research/Breeze2-VITS-onnx'
   echo 'https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17'

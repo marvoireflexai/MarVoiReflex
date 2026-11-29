@@ -249,7 +249,7 @@ class ImageLibrary:
                 except (OSError,PermissionError,ValueError):continue
         self.last=(epoch,rows,at,mode,scanned) if at<len(rows) else None
         counts=self.status();partial=counts.get('state')!='complete' or counts.get('indexed',0)<counts.get('total',0) or counts.get('errors',0)>0
-        engine={'semantic':'SigLIP 2 持久索引','ocr':'RapidOCR 文字索引','logo':'SIFT 參考圖幾何比對'}[mode]
+        engine={'semantic':self.vision.name+' 持久索引','ocr':'RapidOCR 文字索引','logo':'SIFT 參考圖幾何比對'}[mode]
         text=f'{engine}：已比對 {scanned} 張已索引圖片，相關候選共 {len(rows)} 張，本頁 {len(results)} 張。'
         if partial:text+=' 索引尚未完整或有無法處理的圖片，結果可能遺漏。'
         if self.last:text+=' 可繼續搜尋下一頁。'

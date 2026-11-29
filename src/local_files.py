@@ -435,4 +435,4 @@ class LocalFiles:
         if q['lo'] is not None:text+=' 日期依最後修改時間判定。'
         if errors:text+=f' {errors} 個檔案已變更、無法讀取或辨識失敗。'
         if more:text+=' 可繼續搜尋下一批。'
-        return {'status':'searched','mode':'task','text':text,'visual_engine':'SigLIP 2 INT8' if q['visual'] and fast_vision else None,'selected':[r['name'] for r in results if r['match']=='yes'],'local_results':results,'local_more':more,'local_index_state':state,'candidates':total,'scanned':len(rows),'cached':cached}
+        return {'status':'searched','mode':'task','text':text,'visual_engine':getattr(getattr(classifier,'__self__',None),'name','SigLIP 2') if q['visual'] and fast_vision else None,'selected':[r['name'] for r in results if r['match']=='yes'],'local_results':results,'local_more':more,'local_index_state':state,'candidates':total,'scanned':len(rows),'cached':cached}

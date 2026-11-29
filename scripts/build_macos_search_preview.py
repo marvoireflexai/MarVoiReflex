@@ -100,7 +100,7 @@ def main():
         run('/usr/bin/ditto','-c','-k','--sequesterRsrc','--keepParent',folder,archive)
         with zipfile.ZipFile(archive) as z:
             assert z.testzip() is None
-            assert not any(n.endswith(('/text_model_int8.onnx','/vision_model_int8.onnx','/model.int8.onnx','/breeze2-vits.onnx')) for n in z.namelist())
+            assert not any(n.endswith(('/text_model_int8.onnx','/vision_model_int8.onnx','/vision_model.onnx','/model.int8.onnx','/breeze2-vits.onnx')) for n in z.namelist())
         assert archive.stat().st_size<2_000_000_000
         report['archive_sha256']=sha(archive);report['archive_bytes']=archive.stat().st_size
         (dist/f'SHA256SUMS-{ARCH}.txt').write_text(report['archive_sha256']+'  '+archive.name+'\n',encoding='ascii')

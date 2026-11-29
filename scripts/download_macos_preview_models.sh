@@ -31,6 +31,6 @@ fetch 'assets/tts/breeze2/lexicon.txt' "$BREEZE/lexicon.txt" fee63cb838fd0fb2952
 fetch 'assets/tts/breeze2/tokens.txt' "$BREEZE/tokens.txt" 34b035b9aeb070df6188b022f29c00e0e142c7ade9f25611ced65db5e9cc8402
 fetch 'assets/tts/breeze2/README.md' "$BREEZE/README.md" d7140754c9f4c08a2eb4995856b181584a7e7ffc1760a3890e1c5e61814c7cf8
 fetch 'assets/vision/siglip2/onnx/text_model_int8.onnx' "$VISION/onnx/text_model_int8.onnx" 3a0603d3a00c05a80a6ded4743c16aaac7b1e62cdcc7e362e7ce418659b96400
-fetch 'assets/vision/siglip2/onnx/vision_model_int8.onnx' "$VISION/onnx/vision_model_int8.onnx" 0dd31785a2713f1113ef2272472165c69d580473dae38d7b47568ac587795e70
+fetch 'assets/vision/siglip2/onnx/vision_model.onnx' "$VISION/onnx/vision_model.onnx" c0573e3f4140c3a7c4e9cc5912bd6b26a033b46a6a8e8af26cbea262b163bcad
 fetch 'assets/vision/siglip2/tokenizer.json' "$VISION/tokenizer.json" cb9140fae3ac5122c972d37adf83e1248471a38147ad76f8215c8872c6fd8322
 echo 'All local model files passed SHA-256 verification.'
