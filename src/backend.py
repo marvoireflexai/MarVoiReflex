@@ -2,6 +2,7 @@ from pathlib import Path
 import ctypes,hashlib,json,os,secrets,socket,subprocess,threading,time
 from ctypes import wintypes
 import psutil,requests
+from performance import cpu_threads
 from app_paths import bundle_root,data_root
 MODEL_SHA='ec2d5801640099e97d8d7e8003ad4d81f336e757811f03a26173dddf386602fd'
 def write_json(p,v):p.parent.mkdir(parents=True,exist_ok=True);p.write_text(json.dumps(v,ensure_ascii=False,indent=2),encoding='utf-8')
@@ -53,11 +54,11 @@ class Services:
             env=dict(os.environ,USERPROFILE=str(self.root/'home'),HOME=str(self.root/'home'),APPDATA=str(self.root/'home'/'AppData'/'Roaming'),LOCALAPPDATA=str(self.root/'home'/'AppData'/'Local'),TEMP=str(self.root/'temp'),TMP=str(self.root/'temp'),DESKTOP_COMMANDER_DISABLE_TELEMETRY='1',CUDA_VISIBLE_DEVICES='-1',ROCR_VISIBLE_DEVICES='',GGML_VK_VISIBLE_DEVICES='',GGML_BACKEND_PATH=str(runtime.parent),GGML_BACKEND_DL_PATH=str(runtime.parent))
             (self.root/'temp').mkdir(exist_ok=True)
             self.job=Job();status('正在載入 CPU 模型與素材工具…')
-            args=[str(runtime),'-m',str(model),'--host','127.0.0.1','--port',str(model_port),'--device','none','--gpu-layers','0','--no-op-offload','--threads','4','--threads-batch','4','--ctx-size','4096','--batch-size','512','--ubatch-size','128','--parallel','1','--no-context-shift','--jinja','--reasoning','off','--chat-template-kwargs','{"enable_thinking":false}','--cache-ram','512','--offline']
+            args=[str(runtime),'-m',str(model),'--host','127.0.0.1','--port',str(model_port),'--device','none','--gpu-layers','0','--no-op-offload','--threads',str(cpu_threads()),'--threads-batch',str(cpu_threads()),'--ctx-size','4096','--batch-size','512','--ubatch-size','128','--parallel','1','--no-context-shift','--jinja','--reasoning','off','--chat-template-kwargs','{"enable_thinking":false}','--cache-ram','512','--offline']
             if projector:args+=['--mmproj',str(projector),'--no-mmproj-offload','--image-max-tokens','560']
             try:
                 for name,cmd in [('model',args),('mcp',[str(node),str(self.assets/'bridge.mjs'),str(self.assets),str(self.root),str(bridge_port)])]:
-                    with (self.root/'logs'/(name+'.log')).open('ab') as log:p=subprocess.Popen(cmd,stdout=log,stderr=subprocess.STDOUT,cwd=self.root,env=env,creationflags=subprocess.CREATE_NO_WINDOW|subprocess.BELOW_NORMAL_PRIORITY_CLASS)
+                    with (self.root/'logs'/(name+'.log')).open('ab') as log:p=subprocess.Popen(cmd,stdout=log,stderr=subprocess.STDOUT,cwd=self.root,env=env,creationflags=subprocess.CREATE_NO_WINDOW)
                     self.processes.append((name,p));self.job.add(p)
                 for _ in range(1800):
                     if any(p.poll() is not None for _,p in self.processes):raise RuntimeError('啟動未完成，請查看 Data/logs 記錄。')
@@ -68,7 +69,7 @@ class Services:
                     except (OSError,ValueError,requests.RequestException):pass
                     time.sleep(.1)
                 else:raise RuntimeError('啟動超時，請查看 Data/logs。')
-                self.ready=True;write_json(self.root/'service-status.json',{'ready':True,'CPU_only':True,'threads':4,'ports':[model_port,bridge_port],'pids':{n:p.pid for n,p in self.processes}});status('已就緒 · CPU 模式 · 不使用顯卡')
+                self.ready=True;write_json(self.root/'service-status.json',{'ready':True,'CPU_only':True,'threads':cpu_threads(),'ports':[model_port,bridge_port],'pids':{n:p.pid for n,p in self.processes}});status('已就緒 · CPU 模式 · 不使用顯卡')
             except BaseException:self.stop();raise
     def stop(self):
         with self.lock:

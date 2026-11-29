@@ -10,6 +10,10 @@ MarVoiReflex 協助小型商家的社群行銷人員，以中文語音或文字�
 
 開發目標為 **Windows、CPU、8GB 記憶體、無獨顯**。目前已於 31.76GiB 記憶體主機完成 CPU 模式的特定技術檢查，8GB 實機驗證列於後續測試規劃。
 
+## v0.4 核心重構（唯讀快速搜尋開發預覽）
+
+本次加入 SenseVoice 快速唯讀語音搜尋、Breeze2 神經語音、自然語言檔名與文件內容搜尋、自適應 CPU 執行緒，以及不載入 Gemma/MCP 的快速唯讀預覽。Windows Python 3.12 使用者可雙擊 scripts/Start-Search-Preview.cmd。完整模式仍支援原有模型資產，且尚未全面驗收。現有 v0.3.3 安裝包尚未包含這些更新；Windows 獨立唯讀預覽請見 Releases 的 prerelease。請見 [v0.4 開發預覽](docs/v04-preview.md)。
+
 ## macOS 預覽版｜Apple Silicon / Intel
 
 **[Mac 版本下載（Releases）](https://github.com/marvoireflexai/MarVoiReflex/releases)** ｜ [原生建置進度](https://github.com/marvoireflexai/MarVoiReflex/actions/workflows/macos-preview.yml) ｜ [安裝說明與原始碼](https://github.com/marvoireflexai/MarVoiReflex/tree/feature/macos-preview)

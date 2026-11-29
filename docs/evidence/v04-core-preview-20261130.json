@@ -1,0 +1,87 @@
+{
+  "environment": "Windows x64, Python 3.12, 31 GiB RAM, 20 physical/28 logical CPU cores, CPU only",
+  "test_type": "Development source, isolated fixtures and synthetic audio; no physical microphone, real-user evaluation, or packaged application.",
+  "core_regression": {
+    "test_groups": 3,
+    "passed": 3,
+    "natural_query_examples": 5,
+    "checks": [
+      "authorization",
+      "known file lookup",
+      "sensitive request rejected",
+      "original bytes preserved",
+      "modified file rediscovered",
+      "new file after incremental refresh",
+      "index reused after restart",
+      "revoke"
+    ]
+  },
+  "neural_tts": {
+    "model": "MediaTek-Research/Breeze2-VITS-onnx",
+    "revision": "4592eb1dc4222707c7a6482d3df4bc263c441041",
+    "runtime": "sherpa-onnx 1.13.8",
+    "valid_wav": 3,
+    "model_weights_redistributed": false,
+    "final_synthesis_s": [
+      0.5296996999968542,
+      0.518429500007187,
+      0.3669450000015786
+    ],
+    "final_audio_duration_s": [
+      3.3787755102040817,
+      3.563537414965986,
+      2.3109750566893426
+    ],
+    "english_oov": "Original English brand name was skipped by lexicon. Common vocabulary now mapped to spoken Mandarin equivalents; unknown English terms not validated."
+  },
+  "asr": {
+    "model": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+    "revision": "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf",
+    "mode": "int8 CPU",
+    "test_audio": "two synthesized Mandarin utterances, each at normal and 10% amplitude, initial TTS samples",
+    "results": [
+      {
+        "expected": "我找到三份報價單，你可以直接開啟原始文件。",
+        "gain": 1,
+        "actual": "我找到三份報價單你可以直接開啟原始檔案",
+        "low_confidence": false,
+        "normalized_cer": 0,
+        "asr_s": 5.8752377
+      },
+      {
+        "expected": "我找到三份報價單，你可以直接開啟原始文件。",
+        "gain": 0.1,
+        "actual": "我找到三份報價檔你可以直接開啟原始檔案",
+        "low_confidence": false,
+        "normalized_cer": 0.05263157894736842,
+        "asr_s": 5.7684493
+      },
+      {
+        "expected": "請稍等一下，我正在搜尋圖片。",
+        "gain": 1,
+        "actual": "請稍等一下我正在搜尋圖片",
+        "low_confidence": false,
+        "normalized_cer": 0,
+        "asr_s": 5.80552
+      },
+      {
+        "expected": "請稍等一下，我正在搜尋圖片。",
+        "gain": 0.1,
+        "actual": "請稍等一下我正在搜尋圖片",
+        "low_confidence": false,
+        "normalized_cer": 0,
+        "asr_s": 5.81323
+      }
+    ],
+    "notes": "CER after OpenCC Taiwan conversion and punctuation removal; 文件/檔案 normalized. Not real-user accuracy. ASR is still too slow for a 2-second end-to-end target."
+  },
+  "remaining": [
+    "human microphone and interruption testing",
+    "full end-to-end application and installer validation",
+    "GPU runtime",
+    "document content and semantic image index",
+    "large library benchmarks",
+    "8GB validation",
+    "macOS port"
+  ]
+}

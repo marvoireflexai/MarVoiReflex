@@ -65,6 +65,7 @@ async function refreshLocalStatus(){
   finally{localPolling=false;}
 }
 async function changeLocalScope(mode){
+  if(mode==='personal'&&!window.confirm('允許唯讀搜尋個人桌面、下載、文件、圖片及帳號資料夾？索引保存在本機，不會傳送檔案。'))return;
   if(mode==='drives'&&!window.confirm('授權搜尋本機固定及外接磁碟中目前帳號可讀取的常見文件、圖片和媒體。排除系統與常見敏感位置；資料不會傳至雲端。此功能為唯讀。是否啟用？'))return;
   if(mode===null&&!window.confirm('停用本機搜尋並清除本機檔案索引及結果，不會刪除原始檔案。是否繼續？'))return;
   try{
@@ -75,6 +76,7 @@ async function changeLocalScope(mode){
   }catch(e){showTaskStatus(shortError(e));}
 }
 $('localPersonal').onclick=()=>changeLocalScope('personal');
+$('callLocalConsent').onclick=async()=>{await changeLocalScope('personal');const s=await api('/api/local/status',{}, {method:'GET'});if(s.mode){$('callLocalConsent').hidden=true;$('callTaskStatus').textContent='已授權，索引建立中。請稍後再說一次搜尋條件。';$('callTaskStatus').hidden=false;}};
 $('localDrives').onclick=()=>changeLocalScope('drives');
 $('localRevoke').onclick=()=>changeLocalScope(null);
 $('localRefresh').onclick=async()=>{try{paintLocalStatus(await api('/api/local/refresh'));typedSequence++;$('localNext').hidden=true;$('localPreview').hidden=true;showTaskStatus('正在重新建立索引。');}catch(e){showTaskStatus(shortError(e));}};
@@ -165,7 +167,7 @@ updateCallUI=function(){
   $('callToggle').title=callActive?(zh?'掛斷':'Hang up'):(zh?'開始通話':'Start call');$('callToggle').setAttribute('aria-label',$('callToggle').title);$('callMute').disabled=!callActive||!voiceRuntime.ready;$('callMute').setAttribute('aria-pressed',String(callMuted));$('callMute').innerHTML=icon(callMuted?'micOff':'mic');$('callMute').title=callMuted?(zh?'取消靜音':'Unmute'):(zh?'靜音':'Mute');$('callMute').setAttribute('aria-label',$('callMute').title);
   const stop=voiceRuntime.busy||voiceRuntime.speaking;$('callDemo').disabled=!callActive||!voiceRuntime.ready||(callMuted&&!stop);$('callDemo').innerHTML=stop?'<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>':icon('up');$('callDemo').title=stop?(zh?'打斷回覆':'Interrupt'):(zh?'送出這段語音':'Send voice');$('callDemo').setAttribute('aria-label',$('callDemo').title);
   $('callChatMode').setAttribute('aria-pressed',String(callMode==='chat'));$('callTaskMode').setAttribute('aria-pressed',String(callMode==='task'));
-  document.querySelector('.call-note').textContent=callActive?(zh?'本機辨識與朗讀':'Local speech processing'):(zh?'麥克風未啟用':'Microphone off');updateCallTime();
+  document.querySelector('.call-note').textContent=callActive?(voiceRuntime.ttsReady===false?(zh?'神經語音尚未安裝，使用文字回覆':'Neural speech not installed; text replies'):(zh?'本機辨識與朗讀':'Local speech processing')):(zh?'麥克風未啟用':'Microphone off');updateCallTime();
 };
 function encodeWav(frames,rate){
   const length=frames.reduce((n,f)=>n+f.length,0);const buffer=new ArrayBuffer(44+length*2),v=new DataView(buffer);const write=(at,s)=>{for(let i=0;i<s.length;i++)v.setUint8(at+i,s.charCodeAt(i));};write(0,'RIFF');v.setUint32(4,36+length*2,true);write(8,'WAVE');write(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);write(36,'data');v.setUint32(40,length*2,true);let at=44;for(const frame of frames)for(const x of frame){const value=Math.max(-1,Math.min(1,x));v.setInt16(at,value<0?value*32768:value*32767,true);at+=2;}return new Blob([buffer],{type:'audio/wav'});
@@ -175,14 +177,14 @@ function audioFrame(message){
   let sum=0;for(const x of a)sum+=x*x;const rms=Math.sqrt(sum/a.length),ms=a.length/message.rate*1000;
   if(voiceRuntime.speaking){if(rms>Math.max(.045,voiceRuntime.noise*4))voiceRuntime.bargedMs+=ms;else voiceRuntime.bargedMs=0;if(voiceRuntime.bargedMs>240){voiceRuntime.bargedMs=0;interruptReply();}return;}
   if(taskBusy||voiceRuntime.textBusy||voiceRuntime.busy||now<voiceRuntime.tailUntil)return;
-  const threshold=Math.max(.012,Math.min(.04,voiceRuntime.noise*3));
+  const threshold=Math.max(.0025,Math.min(.018,voiceRuntime.noise*2.5));
   if(!voiceRuntime.recording){
     voiceRuntime.pre.push(a);while(voiceRuntime.pre.reduce((n,f)=>n+f.length,0)>message.rate*.35)voiceRuntime.pre.shift();
     if(rms>threshold)voiceRuntime.voicedMs+=ms;else{voiceRuntime.voicedMs=0;voiceRuntime.noise=.98*voiceRuntime.noise+.02*Math.min(rms,.012);}
-    if(voiceRuntime.voicedMs>=120){voiceRuntime.recording=true;voiceRuntime.frames=voiceRuntime.pre;clearPartial();for(const f of voiceRuntime.pre)bufferPartial(f,message.rate);voiceRuntime.pre=[];voiceRuntime.speechAt=now-voiceRuntime.voicedMs;voiceRuntime.lastVoice=now;liveStatus('recording');}return;
+    if(voiceRuntime.voicedMs>=80){voiceRuntime.recording=true;voiceRuntime.frames=voiceRuntime.pre;clearPartial();for(const f of voiceRuntime.pre)bufferPartial(f,message.rate);voiceRuntime.pre=[];voiceRuntime.speechAt=now-voiceRuntime.voicedMs;voiceRuntime.lastVoice=now;liveStatus('recording');}return;
   }
   voiceRuntime.frames.push(a);bufferPartial(a,message.rate);if(rms>threshold)voiceRuntime.lastVoice=now;
-  if(now-voiceRuntime.lastVoice>=1100||now-voiceRuntime.speechAt>=20000)flushVoice();
+  if(now-voiceRuntime.lastVoice>=750||now-voiceRuntime.speechAt>=20000)flushVoice();
 }
 async function flushVoice(force=false){
   if(!callActive||!voiceRuntime.ready||callMuted||voiceRuntime.busy||voiceRuntime.speaking)return;
@@ -193,7 +195,7 @@ async function flushVoice(force=false){
     while(true){try{value=await api('/api/voice/turn',wav,{headers:{'Content-Type':'audio/wav','X-Voice-Mode':modeAtStart,'X-Call-ID':id},signal:controller.signal});break;}catch(e){if(e.status===409&&e.message==='BUSY'&&performance.now()-retryBegan<8000){await new Promise(r=>setTimeout(r,180));continue;}throw e;}}
     if(!callActive||epoch!==voiceRuntime.epoch||id!==voiceRuntime.callId)return;
     if(value.status==='cancelled'||value.status==='no_speech'){voiceRuntime.busy=false;if(value.status==='no_speech')$('callTranscript').textContent=language==='zh'?'沒有辨識到清楚語音，請再說一次。':'No clear speech detected. Try again.';liveStatus(callMuted?'muted':'listening');return;}
-    paintSearchProgress(null);$('callTranscript').textContent=value.recognized;
+    paintSearchProgress(null);$('callTranscript').textContent=value.recognized;$('callLocalConsent').hidden=!value.result?.needs_local_consent;
     if(value.result?.mode==='task'){
       applyTask(value.result);
       renderFileCards(value.result.file_results||[],$('callFiles'));
@@ -231,12 +233,12 @@ async function flushVoice(force=false){
   finally{if(epoch===voiceRuntime.epoch){if(!voiceRuntime.speaking)voiceRuntime.abort=null;voiceRuntime.busy=false;if(callActive&&!voiceRuntime.speaking&&voiceRuntime.state!=='error')liveStatus(callMuted?'muted':'listening');}}
 }
 startCall=async function(){
-  if(!liveReady||callActive)return;const epoch=++voiceRuntime.epoch;callActive=true;callMuted=false;callEnded=false;liveStatus('loading');$('callTranscript').textContent='';$('callTaskStatus').hidden=true;$('callTaskView').hidden=true;$('callFiles').replaceChildren();$('callFiles').hidden=true;
+  if(!liveReady||callActive)return;const epoch=++voiceRuntime.epoch;callActive=true;callMuted=false;callEnded=false;$('callLocalConsent').hidden=true;liveStatus('loading');$('callTranscript').textContent='';$('callTaskStatus').hidden=true;$('callTaskView').hidden=true;$('callFiles').replaceChildren();$('callFiles').hidden=true;
   try{
     const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});if(!callActive||epoch!==voiceRuntime.epoch){stream.getTracks().forEach(t=>t.stop());return;}voiceRuntime.stream=stream;
     const ctx=new AudioContext({sampleRate:16000});voiceRuntime.ctx=ctx;await ctx.resume();await ctx.audioWorklet.addModule('/audio-worklet.js');const source=ctx.createMediaStreamSource(stream),node=new AudioWorkletNode(ctx,'marvoi-pcm'),sink=ctx.createGain();sink.gain.value=0;source.connect(node);node.connect(sink);sink.connect(ctx.destination);node.port.onmessage=e=>audioFrame(e.data);voiceRuntime.source=source;voiceRuntime.node=node;voiceRuntime.sink=sink;
     const reply=await api('/api/call/start');if(!callActive||epoch!==voiceRuntime.epoch){api('/api/call/end').catch(()=>{});return;}
-    voiceRuntime.callId=reply.call_id;partialEnabled=!!reply.partial_asr;voiceRuntime.ready=true;voiceRuntime.noise=.003;callStarted=Date.now();resetCapture();if(callTimer!==null)clearInterval(callTimer);callTimer=setInterval(updateCallTime,250);liveStatus('listening');
+    voiceRuntime.callId=reply.call_id;partialEnabled=!!reply.partial_asr;voiceRuntime.ttsReady=reply.tts_ready;voiceRuntime.ttsError=reply.tts_error;voiceRuntime.ready=true;voiceRuntime.noise=.001;callStarted=Date.now();resetCapture();if(callTimer!==null)clearInterval(callTimer);callTimer=setInterval(updateCallTime,250);liveStatus('listening');
   }catch(error){await endCall();$('callTranscript').textContent=shortError(error);liveStatus('error');}
 };
 endCall=async function(){
@@ -321,6 +323,12 @@ async function initialize(){
     catch(e){loadingText='正在等待本機服務：'+shortError(e);$('compact').querySelector('.state span:last-child').textContent=loadingText;await new Promise(r=>setTimeout(r,1000));continue;}
     if(status.error)throw new Error(status.error);
     loadingText=status.phase||'正在準備本機模型…';
+    if(status.search_only){
+      document.documentElement.dataset.searchOnly='true';
+      $('localTitle').textContent='快速檔案搜尋 · 唯讀預覽';
+      $('localScopeNote').textContent='不載入聊天或視覺模型；可用語音搜尋授權範圍內的檔名及文件內容。';
+      $('import').hidden=true;$('demo').hidden=true;
+    }
     if(status.presentation){
       $('localTitle').textContent='成果展示 · 合成素材';
       $('localScopeNote').textContent='獨立展示環境，只包含六個合成檔案。搜尋與模型推論均真實執行，不讀取個人磁碟。';
@@ -328,7 +336,7 @@ async function initialize(){
       document.documentElement.dataset.presentation='true';
     }
     if(status.ready){
-      liveReady=true;C.zh.ready='就緒';C.en.ready='Ready';C.zh.label='本機';C.en.label='Local';$('open').disabled=false;copy();syncTextControls();
+      liveReady=true;C.zh.ready=status.search_only?'快速搜尋就緒':'就緒';C.en.ready=status.search_only?'Search ready':'Ready';C.zh.label='本機';C.en.label='Local';$('open').disabled=false;copy();syncTextControls();
       if($('taskInput').value.trim())showTaskStatus('模型已就緒，任務文字已保留，請送出。');
       try{await refreshAssets();}catch(e){showTaskStatus('素材清單載入失敗：'+shortError(e));}
       return;

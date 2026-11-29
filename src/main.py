@@ -1,10 +1,12 @@
 from pathlib import Path
 import argparse,atexit,http.cookies,json,mimetypes,os,re,secrets,shutil,subprocess,sys,threading,time,urllib.parse
-os.environ.update(CUDA_VISIBLE_DEVICES='-1',ROCR_VISIBLE_DEVICES='',GGML_VK_VISIBLE_DEVICES='',OMP_NUM_THREADS='4',MKL_NUM_THREADS='1',OPENBLAS_NUM_THREADS='1',TOKENIZERS_PARALLELISM='false',HF_HUB_OFFLINE='1',TRANSFORMERS_OFFLINE='1')
+from performance import cpu_threads
+os.environ.update(CUDA_VISIBLE_DEVICES='-1',ROCR_VISIBLE_DEVICES='',GGML_VK_VISIBLE_DEVICES='',OMP_NUM_THREADS=str(cpu_threads()),MKL_NUM_THREADS='1',OPENBLAS_NUM_THREADS='1',TOKENIZERS_PARALLELISM='false',HF_HUB_OFFLINE='1',TRANSFORMERS_OFFLINE='1')
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 
 def main():
-    ap=argparse.ArgumentParser();ap.add_argument('--atomic-move');ap.add_argument('--data-dir');ap.add_argument('--no-browser',action='store_true');ap.add_argument('--native',action='store_true');ap.add_argument('--port',type=int,default=0);ap.add_argument('--stop',action='store_true');ap.add_argument('--presentation',action='store_true');args=ap.parse_args()
+    ap=argparse.ArgumentParser();ap.add_argument('--atomic-move');ap.add_argument('--data-dir');ap.add_argument('--no-browser',action='store_true');ap.add_argument('--native',action='store_true');ap.add_argument('--port',type=int,default=0);ap.add_argument('--stop',action='store_true');ap.add_argument('--presentation',action='store_true');ap.add_argument('--search-only',action='store_true');args=ap.parse_args()
+    if args.search_only:os.environ['MARVOI_SEARCH_ONLY']='1'
     presentation_files=None
     if args.presentation:
         if args.data_dir or args.atomic_move or args.stop:raise ValueError('Presentation mode requires a new isolated session')
@@ -72,7 +74,7 @@ def main():
             if path in ['/live.js','/audio-worklet.js']:
                 p=web/path.lstrip('/');data=p.read_bytes();self.send_response(200);self.send_header('Content-Type','application/javascript; charset=utf-8');self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data);return
             if not self.auth():self.fail(403,'Unauthorized');return
-            if path=='/api/status':self.reply(200,{'ready':runtime.ready,'error':runtime.error,'phase':runtime.phase,'presentation':runtime.presentation,'CPU_only':True,'scope':'materials','voice_ready':runtime.voice.model is not None or runtime.voice.moonshine_ready,'asr':runtime.voice.asr_name,'advanced_configured':bool(__import__('model_router').local_endpoint(os.environ.get('MARVOI_ADVANCED_URL')))});return
+            if path=='/api/status':self.reply(200,{'ready':runtime.ready,'error':runtime.error,'phase':runtime.phase,'presentation':runtime.presentation,'search_only':runtime.search_only,'CPU_only':True,'scope':'materials','voice_ready':runtime.voice.model is not None or runtime.voice.moonshine_ready or runtime.voice.fast_ready,'asr':runtime.voice.asr_name,'advanced_configured':bool(__import__('model_router').local_endpoint(os.environ.get('MARVOI_ADVANCED_URL')))});return
             if path=='/api/search/status':self.reply(200,{'progress':runtime.search_progress.status()});return
             if path=='/api/local/status':self.reply(200,runtime.local_files.status());return
             if path=='/api/assets':
@@ -109,6 +111,8 @@ def main():
                     content=self.body(256_000);self.reply(200,runtime.partial_voice(content,self.headers.get('X-Call-ID',''),self.headers.get('X-Utterance','')));return
                 if path=='/api/voice/turn':
                     content=self.body(2_000_000);mode=self.headers.get('X-Voice-Mode','');cid=self.headers.get('X-Call-ID','');self.reply(200,runtime.turn(content,mode,cid));return
+                if runtime.search_only and path in ('/api/assets/import','/api/assets/demo','/api/task/control'):
+                    raise PermissionError('快速搜尋預覽不允許匯入、搬移或生成工作區素材。')
                 if path=='/api/assets/import':
                     name=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get('name',[''])[0]
                     if not name or name in ['.','..'] or re.search(r'[<>:"/\\|?*\x00-\x1f]',name) or name.rstrip(' .')!=name:raise ValueError('檔名無效。')

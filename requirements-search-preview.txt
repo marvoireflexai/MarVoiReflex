@@ -1,0 +1,11 @@
+# Python 3.12 Windows x64, restricted source preview (no LLM/MCP required)
+faster-whisper==1.2.1
+ctranslate2==4.8.2
+numpy==1.26.4
+opencc-python-reimplemented==0.1.7
+psutil==7.2.2
+requests==2.34.2
+Pillow>=10,<13
+sherpa-onnx==1.13.8
+huggingface-hub>=0.24,<2
+pypdf==6.21.4

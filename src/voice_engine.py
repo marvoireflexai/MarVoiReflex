@@ -1,26 +1,40 @@
 from pathlib import Path
-import io,json,re,secrets,threading,time,wave
+import io,json,os,re,secrets,threading,time,wave
+from performance import cpu_threads
+from neural_voice import NeuralVoice
+from fast_asr import FastASR,fast_readonly
 from app_paths import bundle_root,data_root
 from speech_pipeline import MoonshineAdapter,normalized,speech_present
 
 class VoiceEngine:
-    def __init__(self):self.model=None;self.lock=threading.RLock();self.load_s=0;self.voice_name=None;self.moonshine=MoonshineAdapter();self.moonshine_ready=False;self.asr_name="faster-whisper-small int8 CPU";self.initialized=False
+    def __init__(self):self.model=None;self.lock=threading.RLock();self.load_s=0;self.voice_name=None;self.moonshine=MoonshineAdapter();self.moonshine_ready=False;self.asr_name="faster-whisper-small int8 CPU";self.initialized=False;self.neural=NeuralVoice();self.fast=FastASR();self.fast_ready=False
     def ensure(self):
         with self.lock:
             if self.initialized:return
             from opencc import OpenCC
             started=time.perf_counter();self.converter=OpenCC('s2twp')
+            self.fast_ready=self.fast.load()
             self.moonshine_ready=self.moonshine.load()
-            if self.moonshine_ready:self.asr_name='moonshine-zh-tiny-streaming + whisper fallback'
+            if self.fast_ready:self.asr_name=self.fast.name+' / Whisper fallback'
+            elif self.moonshine_ready:self.asr_name='moonshine-zh-tiny-streaming + whisper fallback'
             else:self.ensure_whisper()
             self.load_s=time.perf_counter()-started
-            try:self.voices()
-            except Exception:self.voice_name=None
+            if self.neural.load():self.voice_name=self.neural.name
+            elif os.environ.get('MARVOI_ALLOW_SAPI')=='1':
+                try:self.voices()
+                except Exception:self.voice_name=None
+            else:self.voice_name=None
             self.initialized=True
     def ensure_whisper(self):
         if self.model:return
         from faster_whisper import WhisperModel
-        self.model=WhisperModel(str(bundle_root()/'assets/asr/faster-whisper-small'),device='cpu',compute_type='int8',cpu_threads=4,num_workers=1,local_files_only=True)
+        base=bundle_root()/'assets'/'asr'
+        explicit=os.environ.get('MARVOI_ASR_DIR')
+        candidates=[Path(explicit)] if explicit else [base/'faster-whisper-large-v3-turbo',base/'faster-whisper-medium',base/'faster-whisper-small']
+        model=next((p for p in candidates if (p/'model.bin').is_file()),None)
+        if model is None:raise FileNotFoundError('沒有可用的本機語音辨識權重。')
+        self.model=WhisperModel(str(model),device='cpu',compute_type='int8',cpu_threads=cpu_threads(),num_workers=1,local_files_only=True)
+        self.asr_name=(self.fast.name+' / ' if self.fast_ready else '')+model.name+' int8 CPU'
     def reset_stream(self):self.moonshine.reset()
     def close(self):self.moonshine.close();self.moonshine_ready=False;self.initialized=False
     def partial(self,content,key):
@@ -48,7 +62,7 @@ class VoiceEngine:
             self.voice_name=next((x for x in items if 'Hanhan' in x),items[0]);return items
         finally:
             token=None;speaker=None;pythoncom.CoUninitialize()
-    def transcribe(self,content,verify=False):
+    def transcribe(self,content,verify=False,force_precise=False):
         self.ensure()
         import numpy as np
         from faster_whisper.audio import decode_audio
@@ -58,35 +72,52 @@ class VoiceEngine:
         rms=float(np.sqrt(np.mean(audio**2)));base={'audio_seconds':len(audio)/16000,'rms':rms}
         def result(text,engine,low=False,alternative=None):
             return dict(base,text=text,engine=engine,low_confidence=low,alternative=alternative,asr_s=time.perf_counter()-start)
-        if rms<.002:return result('','silence')
-        try:
-            if not speech_present(audio):return result('','silero-vad')
-        except Exception:pass
         peak=float(np.max(np.abs(audio)))
-        if peak>0:audio=np.clip(audio*min(4.0,0.8/peak),-1,1)
+        if rms<.00015 or peak<.0008:return result('','silence')
+        # Endpoint detection already trims silence. Avoid a second hard VAD veto.
+        if peak>0:audio=np.clip(audio*min(12.0,0.8/peak),-1,1)
         primary=''
-        if self.moonshine_ready:
+        if self.fast_ready and not force_precise:
+            try:
+                if not speech_present(audio):return result('','silero-vad')
+                primary=self.converter.convert(self.fast.decode(audio)).strip()
+                if fast_readonly(primary):return result(primary,'sensevoice-readonly')
+                # The restricted preview can offer clarification without a full Whisper model.
+                if os.environ.get('MARVOI_SEARCH_ONLY')=='1' and primary:
+                    return result(primary,'sensevoice-preview',True)
+            except Exception:primary=''
+        if self.moonshine_ready and not primary:
             try:primary=self.converter.convert(self.moonshine.final(audio) or '').strip()
             except Exception:primary=''
-        if primary and not verify:return result(primary,'moonshine')
+        # Moonshine is an optional partial transcript aid; final transcript uses Whisper.
         try:
             with self.lock:
                 self.ensure_whisper()
-                segments,info=self.model.transcribe(audio,language='zh',beam_size=5,best_of=5,temperature=0,condition_on_previous_text=False,vad_filter=True,vad_parameters={'min_silence_duration_ms':350,'speech_pad_ms':250},without_timestamps=True,max_new_tokens=240,initial_prompt='請以繁體中文逐字轉錄，不補充內容。')
+                opts=dict(language='zh',beam_size=2,temperature=0,condition_on_previous_text=False,vad_filter=False,without_timestamps=True,max_new_tokens=160)
+                segments,info=self.model.transcribe(audio,**opts)
                 parts=list(segments)
+                if not parts or all(x.avg_logprob < -1.0 for x in parts):
+                    opts.update(beam_size=5,vad_filter=True,vad_parameters={'min_silence_duration_ms':350,'speech_pad_ms':300})
+                    retry,_=self.model.transcribe(audio,**opts)
+                    retry=list(retry)
+                    if retry and (not parts or sum(x.avg_logprob for x in retry)/len(retry)>sum(x.avg_logprob for x in parts)/len(parts)):
+                        parts=retry
             text=self.converter.convert(''.join(x.text for x in parts).strip())
-            low=not parts or any(x.avg_logprob<-.8 for x in parts)
+            low=not parts or sum(x.avg_logprob for x in parts)/max(1,len(parts))<-1.0
             if parts and all(x.no_speech_prob>.85 and x.avg_logprob<-1 for x in parts):text=''
-            if primary:
-                if normalized(primary)==normalized(text):return result(text or primary,'moonshine+whisper',low)
-                return result(text or primary,'moonshine+whisper',True,primary if text else None)
-            return result(text,'whisper',low)
+            return result(text,'whisper',low,primary if primary and normalized(primary)!=normalized(text) else None)
         except Exception:
-            if primary:return result(primary,'moonshine',True)
+            if primary:return result(primary,'unverified',True)
             raise
     def synthesize(self,text):
-        import pythoncom,win32com.client
         text=re.sub(r'[`#*_]+','',text).strip()
+        if not text:return None
+        neural=self.neural.synthesize(text)
+        if neural:
+            self.trim_cache(data_root()/'audio')
+            return neural
+        if os.environ.get('MARVOI_ALLOW_SAPI')!='1':return None
+        import pythoncom,win32com.client
         if not text:return None
         text=text[:220];root=data_root()/'audio';root.mkdir(parents=True,exist_ok=True);name=secrets.token_hex(16)+'.wav';target=root/name;start=time.perf_counter();pythoncom.CoInitialize()
         stream=None;speaker=None;token=None;tokens=[]
