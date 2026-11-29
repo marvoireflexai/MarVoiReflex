@@ -1,0 +1,127 @@
+{
+  "date": "2026-11-30",
+  "environment": "Windows x64 31 GiB RAM, CPU-only",
+  "model": {
+    "name": "SigLIP 2 INT8",
+    "upstream": "onnx-community/siglip2-base-patch16-224-ONNX",
+    "revision": "ba1f3b0843f24bc5417d38e19c37b287d719b2f4"
+  },
+  "source_api": {
+    "synthetic_images": 3,
+    "queries": [
+      {
+        "query": "汽車",
+        "expected": "IMG_4128.jpg",
+        "actual": [
+          "IMG_4128.jpg"
+        ],
+        "seconds": 1.6243903,
+        "cached": 0
+      },
+      {
+        "query": "紅色背景",
+        "expected": "IMG_0631.jpg",
+        "actual": [
+          "IMG_0631.jpg"
+        ],
+        "seconds": 0.068555,
+        "cached": 3
+      },
+      {
+        "query": "黃色花朵",
+        "expected": "IMG_0987.jpg",
+        "actual": [
+          "IMG_0987.jpg"
+        ],
+        "seconds": 0.0605714,
+        "cached": 3
+      },
+      {
+        "query": "狗",
+        "expected": null,
+        "actual": [],
+        "seconds": 0.0747652,
+        "cached": 3
+      },
+      {
+        "query": "重複汽車",
+        "expected": "IMG_4128.jpg",
+        "actual": [
+          "IMG_4128.jpg"
+        ],
+        "seconds": 0.0366889,
+        "cached": 3
+      }
+    ],
+    "voice": {
+      "input": "幫我找汽車的照片。",
+      "recognized": "幫我找汽車的照片。",
+      "selected": [
+        "IMG_4128.jpg"
+      ],
+      "asr_s": 0.1348883,
+      "assistant_s": 0.0399227,
+      "tts_s": 1.2675087,
+      "server_total_s": 1.5775531,
+      "synthetic_audio": true
+    },
+    "original_bytes_verified": true,
+    "browser": {
+      "thumbnail": true,
+      "download_bytes": true,
+      "page_errors": []
+    }
+  },
+  "independent_public_samples": {
+    "source": "https://raw.githubusercontent.com/scikit-image/scikit-image/v0.24.0/skimage/data/",
+    "fixtures": {
+      "A1": "astronaut.png",
+      "B2": "chelsea.png",
+      "C3": "coffee.png",
+      "D4": "rocket.jpg"
+    },
+    "results": [
+      {
+        "query": "太空人",
+        "expected": "A1",
+        "top": "A1",
+        "candidates": [
+          "A1",
+          "D4"
+        ]
+      },
+      {
+        "query": "貓",
+        "expected": "B2",
+        "top": "B2",
+        "candidates": [
+          "B2"
+        ]
+      },
+      {
+        "query": "咖啡",
+        "expected": "C3",
+        "top": "C3",
+        "candidates": [
+          "C3"
+        ]
+      },
+      {
+        "query": "火箭",
+        "expected": "D4",
+        "top": "D4",
+        "candidates": [
+          "D4",
+          "A1"
+        ]
+      }
+    ],
+    "notes": "Cross-related candidate false positives retained. Tiny curated set not population accuracy."
+  },
+  "limits": [
+    "Session cache only, 48 images per page, 8192 cached vectors, not a complete disk semantic index",
+    "Heuristic ranking, no object detection bounding boxes or guaranteed identity",
+    "No OCR/brand logo validation",
+    "No physical microphone, large library, GPU, 8GB or macOS acceptance"
+  ]
+}

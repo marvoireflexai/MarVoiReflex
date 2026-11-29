@@ -200,7 +200,7 @@ async function flushVoice(force=false){
       applyTask(value.result);
       renderFileCards(value.result.file_results||[],$('callFiles'));
       const result=value.result;
-      $('callTaskStatus').textContent=result.status==='preview'?'已產生分類預覽，尚未搬移檔案。':result.status==='searched'||result.status==='listed'?'找到 '+(result.selected||[]).length+' 個確定符合的檔案。'+(result.local_more?' 還有下一批候選。':''):result.text;
+      $('callTaskStatus').textContent=result.status==='preview'?'已產生分類預覽，尚未搬移檔案。':result.status==='searched'||result.status==='listed'?(result.visual_engine?'找到 '+(result.file_results||[]).length+' 張圖片內容相關候選，請確認畫面。':'找到 '+(result.selected||[]).length+' 個確定符合的檔案。')+(result.local_more?' 可說「繼續搜尋」取得下一批。':''):result.text;
       $('callTaskStatus').hidden=false;
       $('callTaskView').hidden=!['preview','searched','listed','read','indexed','completed'].includes(result.status);
     }else if(value.result){
@@ -326,7 +326,7 @@ async function initialize(){
     if(status.search_only){
       document.documentElement.dataset.searchOnly='true';
       $('localTitle').textContent='快速檔案搜尋 · 唯讀預覽';
-      $('localScopeNote').textContent='不載入聊天或視覺模型；可用語音搜尋授權範圍內的檔名及文件內容。';
+      $('localScopeNote').textContent='不載入聊天大型語言模型；可用語音搜尋檔名、文件與圖片內容。';
       $('import').hidden=true;$('demo').hidden=true;
     }
     if(status.presentation){

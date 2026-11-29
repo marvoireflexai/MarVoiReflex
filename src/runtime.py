@@ -25,6 +25,8 @@ class Runtime:
             if self.search_only:
                 from search_preview import SearchOnlyAssistant
                 self.assistant=SearchOnlyAssistant();self.vision_search=None;self.semantic_assets=None
+                from fast_vision import FastVision
+                self.local_vision=FastVision()
                 self.ready=True;self.phase="就緒 · 快速唯讀搜尋";return
             self.services.start(lambda phase:setattr(self,'phase',phase))
             from assistant_modes import Assistant
@@ -166,14 +168,15 @@ class Runtime:
                 q=parse_query(text)
                 explicit=bool(re.search(r'檔名|檔案名稱|名稱包含|\.[A-Za-z0-9]{2,5}\b',text))
                 visual=not q.get('content_query') and not explicit and (is_visual_search(text) or bool(q['keyword'] and q['extensions'] and q['extensions']&LOCAL_IMAGES))
-                if self.search_only and visual:
-                    # No vision model in this mode. Do not imply image content was recognized.
-                    return {'status':'clarify','mode':'task','text':'快速搜尋預覽不具圖片內容理解；請指定圖片檔名或啟動完整模式。'}
+                if self.search_only and visual and not self.local_vision.available():
+                    return {'status':'clarify','mode':'task','text':'尚未安裝圖片辨識模型，請執行預覽版啟動工具完成下載。','preserve_pending':True}
+                if self.search_only and visual and not self.local_vision.load():
+                    return {'status':'clarify','mode':'task','text':'圖片辨識模型無法啟動：'+self.local_vision.error,'preserve_pending':True}
                 if visual and not self.local_vision:return {'status':'clarify','mode':'task','text':'目前模型不支援圖片內容搜尋，可使用檔名條件。','preserve_pending':True}
             # Search cannot execute or modify files. Invalidate any old workspace confirmation.
             task=self.assistant.task
             if task.pending:task.cancel(task.pending['id'])
-            result=self.local_files.search(text,visual,self.local_vision.classify if self.local_vision else None,continuation,self.search_progress)
+            result=self.local_files.search(text,visual,self.local_vision.classify if self.local_vision else None,continuation,self.search_progress,fast_vision=self.search_only)
             with self.local_files.lock:
                 rows=[]
                 for a in result.get('local_results',[]):
@@ -187,8 +190,10 @@ class Runtime:
         self.search_progress.cancel_local()
         result=self.local_files.set_scope(mode)
         if self.local_vision:
-            from vision_search import VisionSearch
-            self.local_vision=VisionSearch(persistent=False)
+            if self.search_only:self.local_vision.reset()
+            else:
+                from vision_search import VisionSearch
+                self.local_vision=VisionSearch(persistent=False)
         return result
     def local_continue(self):
         if not self.ready:raise RuntimeError('本機模型尚未就緒。')
@@ -204,6 +209,10 @@ class Runtime:
         status=result['status'];n=len(result.get('selected',[]))
         if status=='preview':return f'找到{len(result.get("items",[]))}份符合的素材。請查看任務預覽，按確認後才會整理。'
         if status in ['searched','listed']:
+            if result.get('visual_engine'):
+                count=len(result.get('local_results',[]))
+                extra='，還可以繼續搜尋下一批' if result.get('local_more') else ''
+                return f'這批找到{count}張相關圖片，請看畫面確認{extra}。' if count else f'這一批沒有找到相關圖片{extra}。'
             if result.get('local_results') is not None:
                 extra='，另有候選可繼續搜尋' if result.get('local_more') else ''
                 return f'這一批找到{n}個確定符合的檔案{extra}。請查看任務結果。'

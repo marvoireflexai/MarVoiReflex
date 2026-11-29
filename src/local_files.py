@@ -336,7 +336,7 @@ class LocalFiles:
             return {'ok':True}
     def close(self):
         with self.lock:self.epoch+=1;self.results={};self.last=None
-    def search(self,text,visual=False,classifier=None,continuation=False,progress=None):
+    def search(self,text,visual=False,classifier=None,continuation=False,progress=None,fast_vision=False):
         with self.lock:
             if not self.mode:raise PermissionError('請先啟用本機搜尋。')
             if continuation:
@@ -364,7 +364,7 @@ class LocalFiles:
             if q['drive']:where.append('drive=?');args.append(q['drive'])
             if q['lo'] is not None:where.extend(['mtime>=?','mtime<?']);args.extend([q['lo'],q['hi']])
             clause=' WHERE '+' AND '.join(where) if where else ''
-            limit=12 if q['visual'] else 50
+            limit=(48 if fast_vision else 12) if q['visual'] else 50
             with self._db() as c:
                 total=c.execute('SELECT count(*) FROM files'+clause,args).fetchone()[0]
                 rows=c.execute('SELECT path,name,ext,mtime,size FROM files'+clause+' ORDER BY mtime DESC,path LIMIT ? OFFSET ?',args+[limit,offset]).fetchall()
@@ -403,11 +403,14 @@ class LocalFiles:
                 with self.lock:
                     if e!=self.epoch:raise PermissionError('搜尋已取消。')
                     rid=self._remember(p,mtime,size)
-                results.append({'id':rid,'name':name,'path':str(p),'match':match,'reason':reason,'previewable':ext in ('.txt','.md','.csv'),'mtime':mtime,'size':size})
+                row={'id':rid,'name':name,'path':str(p),'match':match,'reason':reason,'previewable':ext in ('.txt','.md','.csv'),'mtime':mtime,'size':size}
+                if q['visual'] and fast_vision and v:
+                    row.update(visual_similarity=v.get('similarity'),visual_margin=v.get('margin'),visual_candidate=True)
+                results.append(row)
             except SearchCancelled:raise
             except (OSError,ValueError,RuntimeError):errors+=1
             except Exception:
-                if q.get('content_query'):errors+=1
+                if q.get('content_query') or (q['visual'] and fast_vision):errors+=1
                 else:raise
             finally:
                 if q['visual'] and progress:progress.step(v)
@@ -420,10 +423,13 @@ class LocalFiles:
         note='索引建立中，結果尚未完整。' if state=='scanning' else '已達掃描上限或索引未完成，結果並非全磁碟完整清單。' if state!='complete' else '已掃描目前授權範圍內符合索引條件的檔案。'
         text=f'{note} 本頁檢查 {len(rows)} 個候選，找到 {len(results)} 個結果；候選總數 {total}，索引 {indexed} 個檔案。'
         if q['visual']:
-            text+=' 圖片依內容辨識；需確認項目不視為確定命中。'
+            if fast_vision:
+                results.sort(key=lambda r:r.get('visual_margin') or 0,reverse=True)
+                text+=' SigLIP 2 圖片內容相關候選；依語意相似度排序，請確認畫面。此結果不是物件存在的保證。'
+            else:text+=' 圖片依內容辨識；需確認項目不視為確定命中。'
             if cached:text+=f' 本次重用 {cached} 張辨識結果。'
         if q.get('content_query'):text+=' 已搜尋此批文件可提取的文字內容；掃描 PDF、加密文件與超出上限的文件可能無法辨識。'
         if q['lo'] is not None:text+=' 日期依最後修改時間判定。'
         if errors:text+=f' {errors} 個檔案已變更、無法讀取或辨識失敗。'
         if more:text+=' 可繼續搜尋下一批。'
-        return {'status':'searched','mode':'task','text':text,'selected':[r['name'] for r in results if r['match']=='yes'],'local_results':results,'local_more':more,'local_index_state':state,'candidates':total,'scanned':len(rows),'cached':cached}
+        return {'status':'searched','mode':'task','text':text,'visual_engine':'SigLIP 2 INT8' if q['visual'] and fast_vision else None,'selected':[r['name'] for r in results if r['match']=='yes'],'local_results':results,'local_more':more,'local_index_state':state,'candidates':total,'scanned':len(rows),'cached':cached}

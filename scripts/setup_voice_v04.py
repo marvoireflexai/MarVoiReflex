@@ -6,11 +6,14 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument('--app-root',required=True,type=Path)
     p.add_argument('--asr',choices=['turbo','medium','none'],default='turbo')
+    p.add_argument('--vision',action='store_true',help='Download local SigLIP 2 image and text encoders.')
     p.add_argument('--sensevoice',action='store_true',help='Download the fast multilingual local ASR model.')
     p.add_argument('--tts',action='store_true',help='Download upstream Breeze2 model after reviewing upstream terms.')
     args=p.parse_args()
     from huggingface_hub import snapshot_download
     root=args.app_root.resolve()/'assets'
+    if args.vision:
+        snapshot_download('onnx-community/siglip2-base-patch16-224-ONNX',revision='ba1f3b0843f24bc5417d38e19c37b287d719b2f4',local_dir=root/'vision'/'siglip2',allow_patterns=['onnx/text_model_int8.onnx','onnx/vision_model_int8.onnx','tokenizer.json','README.md'])
     if args.sensevoice:
         snapshot_download('csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17',revision='2365baeacb507f821a0c8120fcee3d484dba7a07',local_dir=root/'asr'/'sensevoice-small',allow_patterns=['model.int8.onnx','tokens.txt','LICENSE','README.md'])
     if args.tts:

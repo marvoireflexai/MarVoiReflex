@@ -10,7 +10,7 @@ cmd=[sys.executable,'-m','PyInstaller','--noconfirm','--onedir','--console','--n
      '--workpath',str(ROOT/'build/search-preview'),'--specpath',str(ROOT/'build'),
      '--paths',str(ROOT/'src'),'--icon',str(ROOT/'web/voice/brand.ico'),
      '--collect-all','sherpa_onnx','--collect-data','opencc','--collect-data','faster_whisper',
-     '--collect-binaries','ctranslate2','--collect-all','pypdf',
+     '--collect-binaries','ctranslate2','--collect-all','pypdf','--collect-all','onnxruntime','--collect-all','tokenizers',
      '--hidden-import','pythoncom','--hidden-import','win32com.client',
      '--copy-metadata','sherpa-onnx','--copy-metadata','sherpa-onnx-core','--collect-submodules','huggingface_hub','--copy-metadata','huggingface-hub']
 for n in ['torch','tensorflow','transformers','PySide6','PyQt6','PyQt5','tkinter','matplotlib','pandas','scipy','IPython','pyarrow','pytest','webview','moonshine_voice','rapidocr_onnxruntime','ctranslate2.converters','ctranslate2.specs']:

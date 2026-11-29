@@ -8,6 +8,7 @@ def fast_readonly(text):
     # Only explicit, non-mutating file searches may bypass precise ASR.
     # Result cards are previews; file opening remains a user action.
     text=text.strip()
+    if text.rstrip('。！？') in ('繼續搜尋','繼續搜尋下一批','搜尋下一批','下一批'):return True
     return bool(wants_search(text) and re.match(r'^(?:(?:請|麻煩|可以|能不能|可不可以|幫我|幫忙|先)\s*)*(?:找出|找一下|找找|找|搜尋|搜索|尋找|列出|查找|查詢)',text)
                 and not blocked_request(text) and not workspace_request(text)
                 and not re.search(r'不要|不用|不必|別|怎麼|如何|為什麼|教我|什麼意思',text))

@@ -9,3 +9,5 @@ Pillow>=10,<13
 sherpa-onnx==1.13.8
 huggingface-hub>=0.24,<2
 pypdf==6.21.4
+onnxruntime==1.29.0
+tokenizers==0.22.2
