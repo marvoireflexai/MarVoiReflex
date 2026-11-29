@@ -8,7 +8,7 @@ from neural_voice import NeuralVoice
 
 def main():
     import argparse
-    ap=argparse.ArgumentParser();ap.add_argument("--exe",type=Path);args=ap.parse_args()
+    ap=argparse.ArgumentParser();ap.add_argument("--exe",type=Path);ap.add_argument("--browser",action="store_true");args=ap.parse_args()
     # Presentation mode generates a unique session; only its fixture files are indexed.
     home=Path.home()/'MVR-Presentation';home.mkdir(exist_ok=True)
     prior={p.name for p in home.glob('session-*')}
@@ -68,7 +68,39 @@ def main():
             assert out['result']['selected']==['春季活動_社群文案.txt'],out
             assert out['audio'],out
             assert requests.get(origin+out['audio']['url'],headers=headers,timeout=5).content[:4]==b'RIFF'
-            print(json.dumps({'startup_s':startup,'mode':'frozen search-only presentation' if args.exe else 'source search-only presentation','text_search':True,'content_search':True,'byte_identical_download':True,'mutation_denied':True,'voice_recognized':out['recognized'],'voice_engine':out['asr'],'voice_result':out['result']['selected'],'voice_metrics':out['metrics'],'neural_audio':True,'real_microphone':False},ensure_ascii=False,indent=2))
+            browser_result=None
+            if args.browser:
+                post('/api/call/end',{})
+                import wave,io
+                padded=Path(tmp)/'fake-mic.wav'
+                with wave.open(io.BytesIO(raw),'rb') as w:
+                    params=w.getparams();frames=w.readframes(w.getnframes())
+                with wave.open(str(padded),'wb') as w:
+                    w.setparams(params);w.writeframes(bytes(params.framerate*params.sampwidth*params.nchannels)+frames+bytes(params.framerate*params.sampwidth*params.nchannels*3))
+                from playwright.sync_api import sync_playwright,expect
+                with sync_playwright() as pw:
+                    browser=pw.chromium.launch(channel='msedge',headless=True,args=['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--use-file-for-fake-audio-capture='+str(padded)])
+                    page=browser.new_page(viewport={'width':1280,'height':900},permissions=['microphone']);errors=[]
+                    page.on('pageerror',lambda e:errors.append(str(e)))
+                    page.on('response',lambda r:print('VOICE HTTP',r.status,r.url,flush=True) if '/api/voice/' in r.url or '/api/call/' in r.url else None)
+                    page.goto(state['url'],wait_until='domcontentloaded')
+                    page.locator('#taskTab').click()
+                    expect(page.locator('#taskSend')).to_be_attached()
+                    page.locator('#taskInput').fill('幫我找昨天下載的 PDF')
+                    page.locator('#taskSend').click()
+                    expect(page.locator('#files')).to_contain_text('春季活動_提案.pdf',timeout=15000)
+                    page.locator('#callTab').click()
+                    expect(page.locator('#callToggle')).to_be_enabled(timeout=15000)
+                    page.locator('#callToggle').click()
+                    try:expect(page.locator('#callFiles')).to_contain_text('春季活動_社群文案.txt',timeout=16000)
+                    except Exception:
+                        print('DEBUG',page.evaluate('''()=>({state:document.querySelector('#callState').textContent,transcript:document.querySelector('#callTranscript').textContent,task:document.querySelector('#callTaskStatus').textContent,active:callActive,ready:voiceRuntime.ready,recording:voiceRuntime.recording,pre:voiceRuntime.pre.length,frames:voiceRuntime.frames.length,noise:voiceRuntime.noise,busy:voiceRuntime.busy,ctx:voiceRuntime.ctx?.state,tracks:voiceRuntime.stream?.getTracks().map(t=>({state:t.readyState,muted:t.muted,settings:t.getSettings()})),errors:[]})'''), 'errors',errors,flush=True)
+                        raise
+                    browser_result={'typed_result':True,'fake_microphone_voice_result':True,'page_errors':errors}
+                    assert not errors,errors
+                    page.locator('#callToggle').click()
+                    browser.close()
+            print(json.dumps({'browser':browser_result,'startup_s':startup,'mode':'frozen search-only presentation' if args.exe else 'source search-only presentation','text_search':True,'content_search':True,'byte_identical_download':True,'mutation_denied':True,'voice_recognized':out['recognized'],'voice_engine':out['asr'],'voice_result':out['result']['selected'],'voice_metrics':out['metrics'],'neural_audio':True,'real_microphone':False},ensure_ascii=False,indent=2))
             post('/api/shutdown',{})
             proc.wait(timeout=15)
         finally:

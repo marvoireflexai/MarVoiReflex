@@ -54,5 +54,30 @@
     "Not whole-drive or large corpus latency",
     "Restricted preview does not run chat/vision LLM",
     "No GPU, 8GB or macOS validation"
-  ]
+  ],
+  "frozen_exe_validation": {
+    "first_success": {
+      "startup_s": 0.468,
+      "server_total_s": 3.1178842,
+      "asr_s": 0.2702596,
+      "tool_s": 0.0044499,
+      "tts_s": 0.9220774
+    },
+    "second_success_with_browser": {
+      "startup_s": 0.265,
+      "server_total_s": 0.7642774,
+      "asr_s": 0.0957429,
+      "tool_s": 0.0020854,
+      "tts_s": 0.5503609,
+      "browser_typed_result": true,
+      "fake_microphone_voice_result": true,
+      "page_errors": []
+    },
+    "failures_retained": [
+      "Initial frozen build missing huggingface_hub; fixed and rebuilt.",
+      "First browser fake microphone run timed out; next run passed without core code changes. Reliability not established."
+    ],
+    "model_sha256_verified": true,
+    "real_microphone": false
+  }
 }
