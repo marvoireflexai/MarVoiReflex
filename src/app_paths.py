@@ -3,7 +3,10 @@ import base64,os,sys,subprocess
 def source_root():return Path(__file__).resolve().parent.parent
 
 def bundle_root():
-    if getattr(sys,'frozen',False):return Path(sys.executable).resolve().parent
+    if getattr(sys,'frozen',False):
+        exe=Path(sys.executable).resolve()
+        if sys.platform=='darwin' and exe.parent.name=='MacOS':return exe.parents[3]
+        return exe.parent
     configured=os.environ.get('MARVOI_ASSETS_ROOT')
     if configured:return Path(configured).expanduser().resolve()
     import json
@@ -18,6 +21,7 @@ def web_root():
 
 def data_root():
     default=bundle_root()/'Data-MarVoiVoice' if getattr(sys,'frozen',False) else source_root()/'.local-data'
+    if sys.platform=='darwin':default=Path.home()/'Library/Application Support/MarVoiReflex/SearchPreview'
     return Path(os.environ.get('CROSSGEN_DATA_DIR',str(default))).expanduser().resolve()
 
 def model_url():return os.environ['CROSSGEN_MODEL_URL']

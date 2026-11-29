@@ -57,7 +57,7 @@ def main():
             assert denied.status_code==403
             # Exercise full ASR -> task -> result cards -> actual neural audio pipeline.
             os.environ['CROSSGEN_DATA_DIR']=tmp
-            os.environ['MARVOI_TTS_DIR']=str(ROOT/'assets/tts/breeze2')
+            os.environ['MARVOI_TTS_DIR']=str((args.exe.resolve().parents[3] if args.exe and sys.platform=='darwin' else ROOT)/'assets/tts/breeze2')
             tts=NeuralVoice();assert tts.load(),tts.error
             audio=tts.synthesize('幫我找春季活動的文案。')
             raw=(Path(tmp)/'audio'/audio['id']).read_bytes()
@@ -79,7 +79,7 @@ def main():
                     w.setparams(params);w.writeframes(bytes(params.framerate*params.sampwidth*params.nchannels)+frames+bytes(params.framerate*params.sampwidth*params.nchannels*3))
                 from playwright.sync_api import sync_playwright,expect
                 with sync_playwright() as pw:
-                    browser=pw.chromium.launch(channel='msedge',headless=True,args=['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--use-file-for-fake-audio-capture='+str(padded)])
+                    browser=pw.chromium.launch(channel='msedge' if sys.platform=='win32' else None,headless=True,args=['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--use-file-for-fake-audio-capture='+str(padded)])
                     page=browser.new_page(viewport={'width':1280,'height':900},permissions=['microphone']);errors=[]
                     page.on('pageerror',lambda e:errors.append(str(e)))
                     page.on('response',lambda r:print('VOICE HTTP',r.status,r.url,flush=True) if '/api/voice/' in r.url or '/api/call/' in r.url else None)

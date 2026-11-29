@@ -47,13 +47,13 @@ for(const prefix of ['task','call'])$(prefix+'SearchCancel').onclick=async()=>{
 };
 setInterval(pollSearchProgress,350);
 function showTaskStatus(text){const node=$('taskFeedback');node.textContent=text;node.title=text;node.scrollIntoView({block:'nearest'});}
-let localScopeState=null,localPolling=false;
+let localScopeState=null,localPolling=false,isMacPreview=false;
 function paintLocalStatus(s){
   localScopeState=s;
   const active=!!s.mode;
   $('localIndexState').textContent=!active?'尚未啟用':(s.state==='scanning'?'建立索引中':s.state==='complete'?'索引就緒':s.state==='partial'?'部分索引':'索引未完成')+' · '+s.indexed+' 個檔案';
   $('localPersonal').hidden=s.mode==='personal'||s.mode==='drives';
-  $('localDrives').hidden=s.mode==='drives';
+  $('localDrives').hidden=isMacPreview||document.documentElement.dataset.presentation==='true'||s.mode==='drives';
   $('localRefresh').hidden=!active;$('localRevoke').hidden=!active;
   $('localRefresh').disabled=s.state==='scanning';
   $('localRoots').hidden=!active;
@@ -67,7 +67,7 @@ async function refreshLocalStatus(){
   finally{localPolling=false;}
 }
 async function changeLocalScope(mode){
-  if(mode==='personal'&&!window.confirm('允許唯讀搜尋個人桌面、下載、文件、圖片及帳號資料夾？索引保存在本機，不會傳送檔案。'))return;
+  if(mode==='personal'&&!window.confirm(isMacPreview?'允許唯讀搜尋個人桌面、下載、文件、圖片、影片與音樂等可讀資料夾？索引保存在本機，不會傳送檔案。':'允許唯讀搜尋個人桌面、下載、文件、圖片及帳號資料夾？索引保存在本機，不會傳送檔案。'))return;
   if(mode==='drives'&&!window.confirm('授權搜尋本機固定及外接磁碟中目前帳號可讀取的常見文件、圖片和媒體。排除系統與常見敏感位置；資料不會傳至雲端。此功能為唯讀。是否啟用？'))return;
   if(mode===null&&!window.confirm('停用本機搜尋並清除本機檔案索引及結果，不會刪除原始檔案。是否繼續？'))return;
   try{
@@ -368,10 +368,12 @@ async function initialize(){
     catch(e){loadingText='正在等待本機服務：'+shortError(e);$('compact').querySelector('.state span:last-child').textContent=loadingText;await new Promise(r=>setTimeout(r,1000));continue;}
     if(status.error)throw new Error(status.error);
     loadingText=status.phase||'正在準備本機模型…';
+    isMacPreview=status.platform==='darwin';
+    if(isMacPreview)$('localDrives').hidden=true;
     if(status.search_only){
       document.documentElement.dataset.searchOnly='true';
       $('localTitle').textContent='快速檔案搜尋 · 唯讀預覽';
-      $('localScopeNote').textContent='不載入聊天大型語言模型；可用語音搜尋檔名、文件與圖片內容。';
+      $('localScopeNote').textContent=isMacPreview?'Mac 個人資料夾唯讀搜尋；尊重 macOS 系統權限，可用語音搜尋檔名、文件與圖片內容。':'不載入聊天大型語言模型；可用語音搜尋檔名、文件與圖片內容。';
       $('import').hidden=true;$('demo').hidden=true;
     }
     if(status.presentation){

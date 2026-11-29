@@ -33,7 +33,7 @@ def run():
         for i in range(64):(docs/f'opaque_{i:03}.jpg').write_bytes(bottle)
         old=docs/'opaque_old.jpg';old.write_bytes(car)
         os.utime(old,(time.time()-86400*3,)*2)
-        font=ImageFont.truetype('C:/Windows/Fonts/msjh.ttc',62)
+        font=ImageFont.truetype(os.environ.get('MVR_TEST_FONT','C:/Windows/Fonts/msjh.ttc'),62)
         im=Image.new('RGB',(1000,350),'white');d=ImageDraw.Draw(im)
         d.text((45,60),'春季優惠 品牌行銷',font=font,fill='black');d.text((45,170),'MVR LAB 2026',font=font,fill='black')
         im.save(docs/'opaque_text.png')

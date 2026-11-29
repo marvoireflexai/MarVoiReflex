@@ -131,3 +131,7 @@ docs/      研究規格、系統設計、測試方法與驗證紀錄
 原始程式授權條款見 [LICENSE](LICENSE)，第三方來源與授權見 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 前期開發紀錄：[GhostReflex_System](https://github.com/yo20ywork-max/GhostReflex_System)。目前版本資訊見[發行紀錄](docs/releases/2026-11-28.md)。
+
+### macOS v0.4.2 快速搜尋預覽
+
+Apple Silicon／Intel 專屬原生 .app，移植 v0.4.2 的神經語音、持久圖片索引、OCR、參考 LOGO 及文件搜尋。原生 CI 驗收通過後，對應版本會出現在 [GitHub Releases](https://github.com/marvoireflexai/MarVoiReflex/releases)。[原生建置與驗收紀錄](https://github.com/marvoireflexai/MarVoiReflex/actions/workflows/macos-v042-preview.yml)｜[Mac 安裝及限制](docs/macos-search-preview.md)。此為唯讀搜尋預覽，與既有 v0.3.3 Mac 完整模式不同；Windows 版本不變。

@@ -5,7 +5,12 @@ os.environ.update(CUDA_VISIBLE_DEVICES='-1',ROCR_VISIBLE_DEVICES='',GGML_VK_VISI
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 
 def main():
+    from platform_support import MAC,lock_instance,open_browser,write_json
+    if MAC:os.umask(0o077)
     ap=argparse.ArgumentParser();ap.add_argument('--atomic-move');ap.add_argument('--data-dir');ap.add_argument('--no-browser',action='store_true');ap.add_argument('--native',action='store_true');ap.add_argument('--port',type=int,default=0);ap.add_argument('--stop',action='store_true');ap.add_argument('--presentation',action='store_true');ap.add_argument('--search-only',action='store_true');args=ap.parse_args()
+    if MAC:
+        if args.atomic_move or args.native:raise PermissionError('macOS 快速預覽僅提供本機唯讀搜尋及瀏覽器介面。')
+        args.search_only=True
     if args.search_only:os.environ['MARVOI_SEARCH_ONLY']='1'
     presentation_files=None
     if args.presentation:
@@ -21,7 +26,6 @@ def main():
     # Local inference must not traverse a system-configured HTTP proxy.
     no_proxy=os.environ.get('NO_PROXY',os.environ.get('no_proxy',''))
     os.environ['NO_PROXY']=os.environ['no_proxy']=','.join(filter(None,[no_proxy,'127.0.0.1','localhost']))
-    from backend import write_json,Job
     import requests
     root=data_root();root.mkdir(parents=True,exist_ok=True)
     (root/'temp').mkdir(exist_ok=True)
@@ -29,11 +33,10 @@ def main():
     if args.stop:
         state=json.loads((root/'connection.json').read_text(encoding='utf-8'));requests.post(state['origin']+'/api/shutdown',headers={'X-MarVoi-Key':state['token']},json={},timeout=5);return
     # A second launch shares the existing app instead of loading another model.
-    import msvcrt
     instance=(root/'instance.lock').open('a+b')
     if instance.seek(0,2)==0:instance.write(b'0');instance.flush()
     instance.seek(0)
-    try:msvcrt.locking(instance.fileno(),msvcrt.LK_NBLCK,1)
+    try:lock_instance(instance)
     except OSError:
         if args.no_browser:raise RuntimeError('此資料夾的助理已經啟動。')
         state=json.loads((root/'connection.json').read_text(encoding='utf-8'))
@@ -43,7 +46,7 @@ def main():
         else:
             parsed=urllib.parse.urlsplit(state['url'])
             if parsed.scheme!='http' or parsed.hostname!='127.0.0.1' or state['url']!=state['origin']+'/?launch='+state['token']:raise RuntimeError('Invalid local session URL.')
-            os.startfile(state['url'])
+            open_browser(state['url'])
         return
     from runtime import Runtime
     runtime=Runtime(presentation_files);token=secrets.token_hex(24);web=web_root();browser_job=None;close_timer=None;native_shell=None
@@ -69,12 +72,12 @@ def main():
             parsed=urllib.parse.urlsplit(self.path);path=parsed.path
             if path in ['/','/index.html']:
                 cookies=http.cookies.SimpleCookie();cookies.load(self.headers.get('Cookie',''));cookie=cookies.get('mrv_session');provided=urllib.parse.parse_qs(parsed.query).get('launch',[''])[0]
-                if not secrets.compare_digest(provided,token) and not (cookie and secrets.compare_digest(cookie.value,token)):self.fail(403,'請從 MarVoiReflex.exe 啟動。');return
+                if not secrets.compare_digest(provided,token) and not (cookie and secrets.compare_digest(cookie.value,token)):self.fail(403,'請從 MarVoiReflex 啟動工具開啟。');return
                 raw=(web/'index.html').read_text(encoding='utf-8').replace('__SESSION_TOKEN__',token).replace('__NATIVE_SHELL__','frameless' if native_shell else 'web').encode();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Cache-Control','no-store');self.send_header('Set-Cookie',f'mrv_session={token}; SameSite=Strict; HttpOnly; Path=/');self.send_header('Permissions-Policy','microphone=(self), camera=()');self.send_header('X-Frame-Options','DENY');self.send_header('Content-Length',str(len(raw)));self.end_headers();self.wfile.write(raw);return
             if path in ['/live.js','/audio-worklet.js']:
                 p=web/path.lstrip('/');data=p.read_bytes();self.send_response(200);self.send_header('Content-Type','application/javascript; charset=utf-8');self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data);return
             if not self.auth():self.fail(403,'Unauthorized');return
-            if path=='/api/status':self.reply(200,{'ready':runtime.ready,'error':runtime.error,'phase':runtime.phase,'presentation':runtime.presentation,'search_only':runtime.search_only,'vision_ready':bool(runtime.search_only and runtime.local_vision and runtime.local_vision.available()),'CPU_only':True,'scope':'materials','voice_ready':runtime.voice.model is not None or runtime.voice.moonshine_ready or runtime.voice.fast_ready,'asr':runtime.voice.asr_name,'advanced_configured':bool(__import__('model_router').local_endpoint(os.environ.get('MARVOI_ADVANCED_URL')))});return
+            if path=='/api/status':self.reply(200,{'ready':runtime.ready,'error':runtime.error,'phase':runtime.phase,'presentation':runtime.presentation,'search_only':runtime.search_only,'platform':sys.platform,'vision_ready':bool(runtime.search_only and runtime.local_vision and runtime.local_vision.available()),'CPU_only':True,'scope':'materials','voice_ready':runtime.voice.model is not None or runtime.voice.moonshine_ready or runtime.voice.fast_ready,'asr':runtime.voice.asr_name,'advanced_configured':bool(__import__('model_router').local_endpoint(os.environ.get('MARVOI_ADVANCED_URL')))});return
             if path=='/api/search/status':self.reply(200,{'progress':runtime.search_progress.status()});return
             if path=='/api/local/status':self.reply(200,runtime.local_status());return
             if path=='/api/assets':
@@ -210,7 +213,7 @@ def main():
             native_shell=NativeShell(launch,root,shutdown)
             native_shell.run()
         else:
-            if not args.no_browser:os.startfile(launch)
+            if not args.no_browser:open_browser(launch)
             server_thread.join()
     finally:
         shutdown();runtime.stop();server.server_close()
@@ -221,5 +224,5 @@ if __name__=='__main__':
         import traceback
         from app_paths import data_root
         root=data_root();(root/'logs').mkdir(parents=True,exist_ok=True);(root/'logs/startup-error.txt').write_text(traceback.format_exc(),encoding='utf-8')
-        if not any(flag in sys.argv for flag in ['--no-browser','--atomic-move','--stop']):ctypes=__import__('ctypes');ctypes.windll.user32.MessageBoxW(None,'啟動未完成，請查看 Data-MarVoiVoice/logs/startup-error.txt。','MarVoiReflex',16)
+        if os.name=='nt' and not any(flag in sys.argv for flag in ['--no-browser','--atomic-move','--stop']):ctypes=__import__('ctypes');ctypes.windll.user32.MessageBoxW(None,'啟動未完成，請查看 Data-MarVoiVoice/logs/startup-error.txt。','MarVoiReflex',16)
         sys.exit(1)

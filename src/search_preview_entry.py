@@ -1,11 +1,15 @@
-"""Frozen Windows entrypoint for the restricted search-only preview."""
+"""Frozen Windows/macOS entrypoint for the restricted search-only preview."""
 import os,sys,traceback
 from pathlib import Path
 
 def run():
     if '--atomic-move' in sys.argv:raise SystemExit('The search preview is read-only.')
     os.environ['MARVOI_SEARCH_ONLY']='1'
-    os.environ.setdefault('CROSSGEN_DATA_DIR',str(Path(os.environ.get('LOCALAPPDATA',str(Path.home())))/'MVR-Search-Preview'))
+    if sys.platform=='darwin':
+        os.umask(0o077)
+        default=Path.home()/'Library/Application Support/MarVoiReflex/SearchPreview'
+    else:default=Path(os.environ.get('LOCALAPPDATA',str(Path.home())))/'MVR-Search-Preview'
+    os.environ.setdefault('CROSSGEN_DATA_DIR',str(default))
     if '--search-only' not in sys.argv:sys.argv.append('--search-only')
     try:
         from main import main

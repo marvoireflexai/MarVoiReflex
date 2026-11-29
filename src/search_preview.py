@@ -1,4 +1,7 @@
 """Restricted mode that works without loading a chat or vision LLM."""
+class SearchOnlyServices:
+    def stop(self):pass
+
 class SearchOnlyWorkspace:
     pending=None
     def catalog(self):return []

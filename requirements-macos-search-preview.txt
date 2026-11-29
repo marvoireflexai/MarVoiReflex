@@ -1,0 +1,21 @@
+# Native Python 3.12 on macOS; arm64 and x86_64 tested separately in CI.
+numpy==1.26.4
+faster-whisper==1.2.1
+ctranslate2==4.8.2
+av==18.1.1
+opencc-python-reimplemented==0.1.7
+psutil==7.2.2
+requests==2.34.2
+Pillow==12.2.0
+sherpa-onnx==1.13.8
+sherpa-onnx-core==1.13.8
+huggingface-hub==0.36.2
+pypdf==6.21.4
+onnxruntime==1.23.2
+tokenizers==0.22.2
+rapidocr_onnxruntime==1.4.4
+opencv-python==4.10.0.84
+shapely==2.2.0
+pyclipper==1.4.0
+pyinstaller==6.22.2
+playwright==1.52.0

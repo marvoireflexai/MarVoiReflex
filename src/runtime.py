@@ -3,7 +3,7 @@ from datetime import date
 import json,re,secrets,threading,time,hashlib,os
 import requests
 from app_paths import data_root,model_url,bundle_root
-from backend import Services,write_json
+from platform_support import MAC
 from voice_engine import VoiceEngine
 from model_router import complete,complex_text,local_endpoint
 from local_files import LocalFiles,wants_search,workspace_request,blocked_request,parse_query,IMAGE as LOCAL_IMAGES
@@ -13,13 +13,19 @@ from search_progress import SearchProgress,SearchCancelled
 class Runtime:
     def __init__(self,presentation_files=None):
         self.presentation=presentation_files is not None;self.search_only=os.environ.get("MARVOI_SEARCH_ONLY")=="1"
-        self.root=data_root();self.root.mkdir(parents=True,exist_ok=True);self.services=Services();self.voice=VoiceEngine();self.ready=False;self.error=None;self.phase='正在準備本機模型…';self.op_lock=threading.RLock();self.state_lock=threading.RLock();self.call_id=None;self.generation=0;self.speech_chunks=None;self.speech_lock=threading.RLock();self.chat_history=[];self.close_timer=None;self.client_attached=False
+        self.root=data_root();self.root.mkdir(parents=True,exist_ok=True);self.services=self.make_services();self.voice=VoiceEngine();self.ready=False;self.error=None;self.phase='正在準備本機模型…';self.op_lock=threading.RLock();self.state_lock=threading.RLock();self.call_id=None;self.generation=0;self.speech_chunks=None;self.speech_lock=threading.RLock();self.chat_history=[];self.close_timer=None;self.client_attached=False
         if self.presentation:
             from presentation import roots_for
             self.local_files=LocalFiles(self.root,excluded=(bundle_root(),),discover=lambda mode:roots_for(presentation_files),presentation=True)
             self.local_files.set_scope('personal')
         else:self.local_files=LocalFiles(self.root,excluded=(bundle_root(),),max_entries=None if self.search_only else 500000,max_seconds=None if self.search_only else 120)
         self.local_vision=None;self.image_index=None;self.result_files=ResultFiles(self.root,self.local_files);self.search_progress=SearchProgress()
+    def make_services(self):
+        if self.search_only:
+            from search_preview import SearchOnlyServices
+            return SearchOnlyServices()
+        from backend import Services
+        return Services()
     def start(self):
         try:
             if self.search_only:
@@ -220,7 +226,7 @@ class Runtime:
                 except SearchCancelled as e:return {'status':'cancelled','mode':'task','text':str(e),'selected':[]}
         finally:self.op_lock.release()
     def set_local_scope(self,mode):
-        if self.presentation and mode=='drives':raise PermissionError('展示模式僅限合成素材。')
+        if (MAC or self.presentation) and mode=='drives':raise PermissionError('展示模式僅限合成素材。')
         self.search_progress.cancel_local()
         if self.image_index:self.image_index.stop()
         result=self.local_files.set_scope(mode)

@@ -33,7 +33,7 @@ def main():
                 if status['ready'] and get('/api/local/status')['state']=='complete':break
                 time.sleep(.1)
             assert status['ready'],status
-            font=ImageFont.truetype('C:/Windows/Fonts/msjh.ttc',62)
+            font=ImageFont.truetype(os.environ.get('MVR_TEST_FONT','C:/Windows/Fonts/msjh.ttc'),62)
             pics=sess/'DemoFiles/Pictures'
             im=Image.new('RGB',(1000,350),'white');d=ImageDraw.Draw(im)
             d.text((45,60),'春季優惠 品牌行銷',font=font,fill='black');im.save(pics/'opaque_ocr.png')
@@ -52,7 +52,7 @@ def main():
             assert requests.post(origin+'/api/local/image-index',json={'consent':True},timeout=10).status_code==403
             if args.browser:
                 from playwright.sync_api import sync_playwright,expect
-                pw=sync_playwright().start();browser=pw.chromium.launch(channel='msedge',headless=True)
+                pw=sync_playwright().start();browser=pw.chromium.launch(channel='msedge' if sys.platform=='win32' else None,headless=True)
                 page=browser.new_page(viewport={'width':1280,'height':900});errors=[]
                 page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept())
                 page.goto(state['url'],wait_until='domcontentloaded');page.locator('#taskTab').click()

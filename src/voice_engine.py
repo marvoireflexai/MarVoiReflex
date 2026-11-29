@@ -1,5 +1,5 @@
 from pathlib import Path
-import io,json,os,re,secrets,threading,time,wave
+import io,json,os,re,secrets,threading,time,wave,sys
 from performance import cpu_threads
 from neural_voice import NeuralVoice
 from fast_asr import FastASR,fast_readonly
@@ -20,7 +20,7 @@ class VoiceEngine:
             else:self.ensure_whisper()
             self.load_s=time.perf_counter()-started
             if self.neural.load():self.voice_name=self.neural.name
-            elif os.environ.get('MARVOI_ALLOW_SAPI')=='1':
+            elif os.name=='nt' and os.environ.get('MARVOI_ALLOW_SAPI')=='1':
                 try:self.voices()
                 except Exception:self.voice_name=None
             else:self.voice_name=None
@@ -116,7 +116,7 @@ class VoiceEngine:
         if neural:
             self.trim_cache(data_root()/'audio')
             return neural
-        if os.environ.get('MARVOI_ALLOW_SAPI')!='1':return None
+        if os.name!='nt' or os.environ.get('MARVOI_ALLOW_SAPI')!='1':return None
         import pythoncom,win32com.client
         if not text:return None
         text=text[:220];root=data_root()/'audio';root.mkdir(parents=True,exist_ok=True);name=secrets.token_hex(16)+'.wav';target=root/name;start=time.perf_counter();pythoncom.CoInitialize()
