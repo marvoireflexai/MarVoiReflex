@@ -1,6 +1,7 @@
 """Real model, opaque filenames, local app API, original bytes and cache reuse."""
 from pathlib import Path
 import argparse, json, os, sys, subprocess, tempfile, time, requests
+from macos_test_boot import launch_env,await_connection
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'src'))
 from neural_voice import NeuralVoice
@@ -11,21 +12,14 @@ def main():
     before=set(home.glob('session-*'))
     env=dict(os.environ,PYTHONUTF8='1',MARVOI_ASSETS_ROOT=str(ROOT),MARVOI_SEARCH_ONLY='1')
     with tempfile.TemporaryDirectory() as tmp:
+        boot_env,expected_session,extra_args=launch_env(env,tmp)
         log=Path(tmp)/'app.log'
         with log.open('wb') as stream:
             cmd=[str(args.exe.resolve()),'--presentation','--no-browser'] if args.exe else [sys.executable,str(ROOT/'src/main.py'),'--search-only','--presentation','--no-browser']
-            proc=subprocess.Popen(cmd,env=env,stdout=stream,stderr=stream)
+            proc=subprocess.Popen(cmd+extra_args,env=boot_env,stdout=stream,stderr=stream)
         state=None
         try:
-            deadline=time.monotonic()+25
-            while time.monotonic()<deadline:
-                if proc.poll() is not None:raise RuntimeError(log.read_text(encoding='utf-8',errors='replace'))
-                for sess in set(home.glob('session-*'))-before:
-                    try:state=json.loads((sess/'state/connection.json').read_text(encoding='utf-8'));break
-                    except (OSError,ValueError):continue
-                if state:break
-                time.sleep(.05)
-            assert state
+            state=await_connection(proc,expected_session,tmp);sess=expected_session;deadline=time.monotonic()+60
             origin=state['origin'];headers={'X-MarVoi-Key':state['token'],'Origin':origin}
             def get(path):
                 r=requests.get(origin+path,headers=headers,timeout=10);assert r.ok,r.text;return r.json()

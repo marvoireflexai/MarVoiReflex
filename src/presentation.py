@@ -1,16 +1,17 @@
 """Explicit, isolated presentation sessions with synthetic fixtures only."""
 from pathlib import Path
 from datetime import date,timedelta
-import os,uuid,json,hashlib
+import os,uuid,json,hashlib,re
 from PIL import Image,ImageDraw,ImageFont
 
-def create_session(parent=None):
+def create_session(parent=None,session_id=None):
     # A new directory for each rehearsal: no existing material is overwritten.
     parent=Path(parent or (Path.home()/'MVR-Presentation'))
     if parent.exists() and (parent.is_symlink() or getattr(parent.lstat(),'st_file_attributes',0)&0x400):
         raise PermissionError('Presentation directory may not be a link')
     parent.mkdir(parents=True,exist_ok=True)
-    session=parent/('session-'+uuid.uuid4().hex[:12]);session.mkdir()
+    if session_id is not None and not re.fullmatch(r'[a-f0-9]{32}',session_id):raise ValueError('Invalid isolated session ID.')
+    session=parent/('session-'+(session_id or uuid.uuid4().hex[:12]));session.mkdir()
     data=session/'state';data.mkdir()
     files=session/'DemoFiles';files.mkdir()
     pics=files/'Pictures';pics.mkdir();docs=files/'Documents';docs.mkdir();downloads=files/'Downloads';downloads.mkdir()

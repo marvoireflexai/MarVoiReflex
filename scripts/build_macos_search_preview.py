@@ -47,7 +47,17 @@ def main():
              '--collect-all','sherpa_onnx','--collect-data','opencc','--collect-data','faster_whisper','--collect-binaries','ctranslate2','--collect-all','pypdf','--collect-all','onnxruntime','--collect-all','tokenizers','--collect-all','rapidocr_onnxruntime','--collect-all','cv2','--collect-all','shapely','--hidden-import','pyclipper',
              '--copy-metadata','sherpa-onnx','--copy-metadata','sherpa-onnx-core','--collect-submodules','huggingface_hub','--copy-metadata','huggingface-hub']
         for n in ('torch','torchvision','tensorflow','transformers','PySide6','PyQt6','PyQt5','tkinter','matplotlib','pandas','scipy','IPython','pyarrow','pytest','webview','pythoncom','win32com','pythonnet','native_shell','moonshine_voice','ctranslate2.converters','ctranslate2.specs'):cmd+=['--exclude-module',n]
-        run(*cmd,ROOT/'src/search_preview_entry.py',cwd=ROOT)
+        # Generate the BUNDLE spec, then use the console bootloader inside it.
+        make_cmd=[sys.executable,'-m','PyInstaller.utils.cliutils.makespec',*cmd[3:]]
+        for opt in ('--distpath','--workpath'):
+            at=make_cmd.index(opt);del make_cmd[at:at+2]
+        make_cmd.remove('--noconfirm')
+        run(*make_cmd,ROOT/'src/search_preview_entry.py',cwd=ROOT)
+        spec=dist/'MarVoiReflex.spec'
+        source=spec.read_text(encoding='utf-8')
+        assert 'BUNDLE(' in source and 'console=False' in source
+        spec.write_text(source.replace('console=False','console=True'),encoding='utf-8')
+        run(sys.executable,'-m','PyInstaller','--noconfirm','--distpath',dist/'pyinstaller','--workpath',dist/'work',spec,cwd=ROOT)
         app=folder/'MarVoiReflex.app';shutil.move(str(dist/'pyinstaller/MarVoiReflex.app'),str(app))
         exe=app/'Contents/MacOS/MarVoiReflex'
         run('/usr/bin/codesign','--verify','--deep','--strict',app)

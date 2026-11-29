@@ -6,8 +6,11 @@ from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 
 def main():
     from platform_support import MAC,lock_instance,open_browser,write_json
+    from startup_trace import mark,ready as trace_ready
+    mark('main-enter')
     if MAC:os.umask(0o077)
-    ap=argparse.ArgumentParser();ap.add_argument('--atomic-move');ap.add_argument('--data-dir');ap.add_argument('--no-browser',action='store_true');ap.add_argument('--native',action='store_true');ap.add_argument('--port',type=int,default=0);ap.add_argument('--stop',action='store_true');ap.add_argument('--presentation',action='store_true');ap.add_argument('--search-only',action='store_true');args=ap.parse_args()
+    ap=argparse.ArgumentParser();ap.add_argument('--atomic-move');ap.add_argument('--data-dir');ap.add_argument('--no-browser',action='store_true');ap.add_argument('--native',action='store_true');ap.add_argument('--port',type=int,default=0);ap.add_argument('--stop',action='store_true');ap.add_argument('--presentation',action='store_true');ap.add_argument('--search-only',action='store_true');ap.add_argument('--presentation-session-id');args=ap.parse_args()
+    if args.presentation_session_id and not (args.presentation and args.no_browser):raise ValueError('Explicit session ID is restricted to headless presentation.')
     if MAC:
         if args.atomic_move or args.native:raise PermissionError('macOS 快速預覽僅提供本機唯讀搜尋及瀏覽器介面。')
         args.search_only=True
@@ -16,7 +19,7 @@ def main():
     if args.presentation:
         if args.data_dir or args.atomic_move or args.stop:raise ValueError('Presentation mode requires a new isolated session')
         from presentation import create_session
-        session_data,presentation_files=create_session()
+        mark('before-fixtures');session_data,presentation_files=create_session(session_id=args.presentation_session_id);mark('fixtures-ready')
         os.environ['CROSSGEN_DATA_DIR']=str(session_data)
     elif args.data_dir:os.environ['CROSSGEN_DATA_DIR']=str(Path(args.data_dir).resolve())
     from app_paths import data_root,bundle_root,web_root
@@ -48,8 +51,10 @@ def main():
             if parsed.scheme!='http' or parsed.hostname!='127.0.0.1' or state['url']!=state['origin']+'/?launch='+state['token']:raise RuntimeError('Invalid local session URL.')
             open_browser(state['url'])
         return
+    mark('before-runtime-import')
     from runtime import Runtime
-    runtime=Runtime(presentation_files);token=secrets.token_hex(24);web=web_root();browser_job=None;close_timer=None;native_shell=None
+    mark('before-runtime-init')
+    runtime=Runtime(presentation_files);mark('runtime-initialized');token=secrets.token_hex(24);web=web_root();browser_job=None;close_timer=None;native_shell=None
     class Server(ThreadingHTTPServer):daemon_threads=True;allow_reuse_address=False
     class Handler(BaseHTTPRequestHandler):
         server_version='MarVoiReflex/0.2'
@@ -204,9 +209,10 @@ def main():
         if browser_job:browser_job.close();browser_job=None
         if native_shell:native_shell.destroy()
         write_json(root/'stopped.json',{'at':time.time(),'stopped':True})
+    mark('before-connection-record')
     write_json(root/'connection.json',{'origin':origin,'url':launch,'token':token,'pid':os.getpid(),'started':time.time(),'native':bool(args.native and not args.no_browser)})
     threading.Thread(target=runtime.start,daemon=True).start();atexit.register(runtime.stop)
-    server_thread=threading.Thread(target=server.serve_forever,kwargs={'poll_interval':.2},daemon=True);server_thread.start()
+    server_thread=threading.Thread(target=server.serve_forever,kwargs={'poll_interval':.2},daemon=True);server_thread.start();trace_ready()
     try:
         if args.native and not args.no_browser:
             from native_shell import NativeShell

@@ -3,6 +3,9 @@ import os,sys,traceback
 from pathlib import Path
 
 def run():
+    if '--no-browser' in sys.argv:
+        from startup_trace import enable,mark
+        enable();mark('before-main-import')
     if '--atomic-move' in sys.argv:raise SystemExit('The search preview is read-only.')
     os.environ['MARVOI_SEARCH_ONLY']='1'
     if sys.platform=='darwin':
@@ -13,9 +16,11 @@ def run():
     if '--search-only' not in sys.argv:sys.argv.append('--search-only')
     try:
         from main import main
-        main()
+        from startup_trace import mark
+        mark('main-imported');main()
     except Exception:
-        traceback.print_exc()
+        from startup_trace import mark
+        mark('entry-exception');traceback.print_exc()
         raise SystemExit(1)
 
 if __name__=='__main__':run()

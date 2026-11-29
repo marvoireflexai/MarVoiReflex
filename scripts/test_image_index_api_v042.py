@@ -2,26 +2,20 @@
 from pathlib import Path
 import argparse, json, os, sys, subprocess, tempfile, time, random, requests
 from PIL import Image,ImageDraw,ImageFont
+from macos_test_boot import launch_env,await_connection
 ROOT=Path(__file__).resolve().parents[1]
 def main():
     p=argparse.ArgumentParser();p.add_argument('--exe',type=Path);p.add_argument('--browser',action='store_true');args=p.parse_args()
     home=Path.home()/'MVR-Presentation';home.mkdir(exist_ok=True);before=set(home.glob('session-*'))
     env=dict(os.environ,PYTHONUTF8='1',MARVOI_ASSETS_ROOT=str(ROOT),MARVOI_SEARCH_ONLY='1')
     with tempfile.TemporaryDirectory() as tmp:
+        boot_env,expected_session,extra_args=launch_env(env,tmp)
         with (Path(tmp)/'app.log').open('wb') as log:
             cmd=[str(args.exe.resolve()),'--presentation','--no-browser'] if args.exe else [sys.executable,str(ROOT/'src/main.py'),'--search-only','--presentation','--no-browser']
-            proc=subprocess.Popen(cmd,env=env,stdout=log,stderr=log)
+            proc=subprocess.Popen(cmd+extra_args,env=boot_env,stdout=log,stderr=log)
         state=None
         try:
-            deadline=time.monotonic()+30
-            while time.monotonic()<deadline:
-                for sess in set(home.glob('session-*'))-before:
-                    try:state=json.loads((sess/'state/connection.json').read_text(encoding='utf-8'));break
-                    except (OSError,ValueError):continue
-                if state:break
-                if proc.poll() is not None:raise RuntimeError('app exited')
-                time.sleep(.1)
-            assert state
+            state=await_connection(proc,expected_session,tmp);sess=expected_session;deadline=time.monotonic()+60
             origin=state['origin'];headers={'X-MarVoi-Key':state['token'],'Origin':origin}
             def get(path):
                 r=requests.get(origin+path,headers=headers,timeout=15);assert r.ok,r.text;return r.json()

@@ -2,6 +2,7 @@
 import sys,os,time,subprocess,json,hashlib,tempfile
 from pathlib import Path
 import requests
+from macos_test_boot import launch_env,await_connection
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'src'))
 from neural_voice import NeuralVoice
@@ -14,22 +15,13 @@ def main():
     prior={p.name for p in home.glob('session-*')}
     env=dict(os.environ,PYTHONUTF8='1',MARVOI_ASSETS_ROOT=str(ROOT),MARVOI_SEARCH_ONLY='1')
     with tempfile.TemporaryDirectory() as tmp:
+        boot_env,expected_session,extra_args=launch_env(env,tmp)
         log=Path(tmp)/'app.log'
         with log.open('wb') as stream:
             cmd=[str(args.exe.resolve()),'--presentation','--no-browser'] if args.exe else [sys.executable,str(ROOT/'src/main.py'),'--search-only','--presentation','--no-browser']
-            proc=subprocess.Popen(cmd,env=env,stdout=stream,stderr=stream)
+            proc=subprocess.Popen(cmd+extra_args,env=boot_env,stdout=stream,stderr=stream)
         try:
-            state=None;deadline=time.monotonic()+25;start=time.monotonic()
-            while time.monotonic()<deadline:
-                if proc.poll() is not None:raise RuntimeError(log.read_text(encoding='utf-8',errors='replace'))
-                paths=[p/'state'/'connection.json' for p in home.glob('session-*') if p.name not in prior]
-                for p in paths:
-                    try:state=json.loads(p.read_text(encoding='utf-8'))
-                    except (OSError,ValueError):continue
-                    data=p.parent;break
-                if state:break
-                time.sleep(.05)
-            assert state,'no connection record'
+            start=time.monotonic();state=await_connection(proc,expected_session,tmp);data=expected_session/'state';deadline=time.monotonic()+60
             origin=state['origin'];headers={'X-MarVoi-Key':state['token'],'Origin':origin}
             def get(path):
                 r=requests.get(origin+path,headers=headers,timeout=10);r.raise_for_status();return r.json()
