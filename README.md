@@ -6,48 +6,58 @@
 
 指導教授：戴敏育
 
-MarVoiReflex 協助小型商家的社群行銷人員，以中文語音或文字搜尋與整理活動圖片、文案等素材。系統顯示分類預覽，經使用者確認後執行搬移，並核對處理結果。
+MarVoiReflex 協助小型商家的社群行銷人員，以中文語音或文字搜尋活動圖片、文案等素材。**目前下載版本為 v0.4.2，提供 Windows 與 macOS 的唯讀搜尋預覽**，包含圖片內容索引、OCR 與參考 Logo 比對。
 
-開發目標為 **Windows、CPU、8GB 記憶體、無獨顯**。目前已於 31.76GiB 記憶體主機完成 CPU 模式的特定技術檢查，8GB 實機驗證列於後續測試規劃。
+支援 **Windows x64、macOS Apple Silicon 與 Intel，採本機 CPU 推論**。8GB 實機、實體麥克風與大型私人資料庫仍需進一步驗證。
 
-## macOS 預覽版｜Apple Silicon / Intel
+## 下載 v0.4.2
 
-**[Mac 版本下載（Releases）](https://github.com/marvoireflexai/MarVoiReflex/releases)** ｜ [原生建置進度](https://github.com/marvoireflexai/MarVoiReflex/actions/workflows/macos-preview.yml) ｜ [安裝說明與原始碼](https://github.com/marvoireflexai/MarVoiReflex/tree/feature/macos-preview)
+**[最新發行頁面](https://github.com/marvoireflexai/MarVoiReflex/releases/latest)** ｜ [完整下載與安裝說明](docs/downloads.md)
 
-ARM64 與 Intel x86_64 分別建置、驗收及發布；通過該架構的凍結程式測試後才會出現對應的 macOS ZIP 預覽版。若 Releases 尚無該架構的安裝包，表示仍在建置或驗收，請勿下載 Windows CMD 於 Mac 執行。Mac 版以 Gemma 4 E2B Vision 本機 CPU 推論為基礎，目標 macOS 14+。預覽版不取代 Windows 正式發行版。
+| 平台 | 直接下載 | ZIP 大小 |
+| --- | --- | --- |
+| Windows x64 | [Windows v0.4.2](https://github.com/marvoireflexai/MarVoiReflex/releases/download/v0.4.2-index-preview-20261130/MarVoiReflex-v0.4.2-index-preview-Windows-x64.zip) | 359.5 MB |
+| macOS Apple Silicon | [Mac arm64 v0.4.2](https://github.com/marvoireflexai/MarVoiReflex/releases/download/v0.4.2-macos-arm64-b02619a/MarVoiReflex-v0.4.2-macOS-arm64.zip) | 165.1 MB |
+| macOS Intel | [Mac x86_64 v0.4.2](https://github.com/marvoireflexai/MarVoiReflex/releases/download/v0.4.2-macos-x86_64-b02619a/MarVoiReflex-v0.4.2-macOS-x86_64.zip) | 202.6 MB |
 
-## 下載與啟動｜Gemma 4 E2B Vision
+### Windows 啟動
 
-**[下載 Windows 一鍵安裝／啟動工具（CMD）](https://github.com/marvoireflexai/MarVoiReflex/releases/download/v0.3.3-search-speed-20261128/MarVoiReflex-Download-Windows.cmd)** ／ [新版發行頁面](https://github.com/marvoireflexai/MarVoiReflex/releases/tag/v0.3.3-search-speed-20261128)
+1. 下載 Windows ZIP，完整解壓縮到一個新資料夾。
+2. 執行 `Start-MarVoiReflex-Preview.cmd`。語音與 SigLIP2 模型會在同意後另行下載並校驗，約 775 MB；OCR 模型已包含在 ZIP。
+3. 在工作面板授權本機檔案搜尋，再開啟圖片內容索引。
 
-目前預設模型為 **Gemma 4 E2B IT QAT Q4_0 + 視覺 projector**。不需要 API Key 或獨顯。首次下載約 5.06 GB，請預留至少 12 GB 磁碟空間。
+v0.3.3 的舊 CMD 安裝工具仍會安裝舊版；升級至 v0.4.2 請使用上方 ZIP。
 
-1. 下載並雙擊 CMD，工具自動下載與校驗 App、Google 官方模型及視覺權重。
-2. 下載完成自動開啟本機瀏覽器介面，不再預設依賴 WebView2。
-3. 在任務模式匯入圖片，輸入「找出有汽車的照片」或「找出紅色背景的素材」。即使檔名無關，也能依圖片內容辨識。
-4. 使用「整理全部圖片，先給我預覽」進行分類，畫面確認後才搬移。
+### Mac 啟動
 
-支援 Windows x64 純 CPU。32GB 桌機測試與 8GB／跨電腦相容性限制見[發行紀錄](docs/releases/2026-11-28-presentation.md)。操作方式見[使用指南](docs/user-guide.md)。舊 MiniCPM5-2B 下載僅保留在[歷史版本](docs/releases/2026-10-31.md)。
+1. 依 Mac 晶片下載 Apple Silicon 或 Intel ZIP，完整解壓縮。
+2. 保留 `.app`、網頁與指令檔在同一資料夾，執行 `MarVoiReflex-Install.command`。
+3. 同意下載並校驗約 1.05 GB 的模型，再於工作面板授權本機檔案及圖片內容索引。
 
-**安裝工具 r2：** 修正 Windows 長路徑解壓相容性，新安裝採短路徑並沿用既有下載快取。
+Mac 版不需自行安裝 Python 或提供 API Key；採 ad-hoc 簽署，尚未通過 Apple 公證。[Apple Silicon 發布與驗證報告](https://github.com/marvoireflexai/MarVoiReflex/releases/tag/v0.4.2-macos-arm64-b02619a) ｜ [Intel 發布與驗證報告](https://github.com/marvoireflexai/MarVoiReflex/releases/tag/v0.4.2-macos-x86_64-b02619a)
 
-**v0.3.3 更新：** 圖片搜尋使用精簡判定與雙重複核、工作階段快取、實際進度及停止控制。三張合成圖首次搜尋約 11.5–11.6 秒，重複相同條件約 0.076 秒（受控測試）。[效能驗證](docs/releases/2026-11-28-search-speed.md)。
+### v0.4.2 功能
 
-**v0.3.2 更新：** 新增獨立成果展示模式、圖片縮圖及一般聊天的檔案任務路由；[展示啟動工具](https://github.com/marvoireflexai/MarVoiReflex/releases/download/v0.3.3-search-speed-20261128/MarVoiReflex-Presentation.cmd)（需先安裝最新版）。[成果發表驗收計畫](docs/presentation-readiness.md)。
+- 持久化圖片內容索引與完整索引排序，每頁顯示 50 筆結果。
+- RapidOCR 圖片文字搜尋與 SIFT 參考 Logo 比對。
+- 中文語音／文字搜尋，結果可預覽、開啟或下載原始檔案。
+- 本機檔案搜尋與圖片索引須由使用者明確授權；可撤銷授權。
 
-**v0.3.1 更新：** 通話中的語音指令直接處理，不需再次送出；結果卡可開啟原檔、下載或預覽。改動工作區檔案仍須確認。
+此版本為唯讀搜尋預覽，未開放檔案搬移。封裝驗證使用受控測試資料；驗證範圍與麥克風驗收方式見[下載與安裝說明](docs/downloads.md)。
 
-**v0.3.0 更新：** 既有標準安裝可重新執行新版下載工具，只需約 21 MB 更新包。任務頁一次性啟用個人檔案搜尋或擴及本機磁碟，即可直接搜尋原始檔案，無須匯入。
+## 歷史版本與研究原型
 
-## 多引擎本機語音架構（原始碼更新）
+以下保留較早的功能、研究與展示紀錄。v0.4.2 的下載、模型與操作方式以[目前安裝說明](docs/downloads.md)為準。
+
+### 多引擎本機語音架構（歷史原始碼研究）
 
 已加入 Moonshine Mandarin 增量辨識、Whisper 複核、Silero VAD、選用 Gemma 4 E4B 路由與 E2B 備援、逐句語音合成及本機素材索引。開發環境實測及啟用方式見[多引擎語音架構](docs/local-voice-pipeline.md)。v0.3.0 標準 Windows 封裝提供本機搜尋與基礎離線引擎；選用語音及向量權重另行配置。
 
-## 免匯入本機搜尋
+### 免匯入本機搜尋（歷史版本）
 
 使用任務頁的本機搜尋授權，直接找出目前帳號可讀取的原始檔案，支援檔名、類型、修改日期及分批圖片內容辨識。首次需建立索引，可撤銷授權並清除索引。原始磁碟檔案僅供唯讀搜尋；詳細範圍、限制及測試見[本機搜尋發行紀錄](docs/releases/2026-11-28-local-search.md)。
 
-## 操作展示
+## 歷史操作展示（2026-10-31）
 
 [![素材分類預覽，點擊開啟影片](docs/images/demo-material-preview.png)](docs/demo/MarVoiReflex-Material-Task-20261031.mp4)
 
@@ -55,9 +65,9 @@ ARM64 與 Intel x86_64 分別建置、驗收及發布；通過該架構的凍結
 
 2026-10-31 實際操作 Windows App，輸入「整理本週的圖片與文案，先給我預覽。」系統列出兩份素材，經畫面確認後完成分類並逐檔驗證；上週文案與 CSV 保持原位。影片長約 3 分 42 秒，無聲、原速，保留操作與等待過程。
 
-2026-10-31 歷史展示採合成素材、中文文字輸入與 MiniCPM5-2B CPU 模式；目前新版預設 Gemma 4 E2B Vision。8GB 實機與語音操作的測試狀態見[技術驗證紀錄](docs/testing/feasibility.md)。
+2026-10-31 歷史展示採合成素材、中文文字輸入與 MiniCPM5-2B CPU 模式，未代表 v0.4.2 的功能範圍。8GB 實機與語音操作的測試狀態見[技術驗證紀錄](docs/testing/feasibility.md)。
 
-## 功能狀態
+## 歷史原型功能狀態
 
 | 功能 | 狀態 |
 |---|---|
@@ -88,16 +98,16 @@ ARM64 與 Intel x86_64 分別建置、驗收及發布；通過該架構的凍結
 
 ## 團隊成員
 
-| 職務 | 姓名 | 主要分工 | 聯絡方式 |
-|---|---|---|---|
-| 組長 | 唐丞佑 | 規劃進度、整合成果 | [yo20ywork@gmail.com](mailto:yo20ywork@gmail.com) |
-| 組員 | 劉邦昱 | 語音輸入與語音回覆 | [xvxxeo@gmail.com](mailto:xvxxeo@gmail.com) |
-| 組員 | 劉芮妘 | 畫面資訊與結果確認 | [llrayunn@gmail.com](mailto:llrayunn@gmail.com) |
-| 組員 | 李心愉 | 理解指令、整理研究資料 | [omary389520@gmail.com](mailto:omary389520@gmail.com) |
+| 職務 | 姓名 | 主要分工 | 聯絡方式 | 個人網站 |
+|---|---|---|---|---|
+| 組長 | 唐丞佑 | 規劃進度、整合成果 | [yo20ywork@gmail.com](mailto:yo20ywork@gmail.com) | [danieldowork.com](https://danieldowork.com) |
+| 組員 | 劉邦昱 | 語音輸入與語音回覆 | [xvxxeo@gmail.com](mailto:xvxxeo@gmail.com) | [xvxxeo.github.io/xvxxeo/](https://xvxxeo.github.io/xvxxeo/) |
+| 組員 | 劉芮妘 | 畫面資訊與結果確認 | [llrayunn@gmail.com](mailto:llrayunn@gmail.com) | [311259005.github.io](https://311259005.github.io) |
+| 組員 | 李心愉 | 理解指令、整理研究資料 | [omary389520@gmail.com](mailto:omary389520@gmail.com) | [cyrrxin7.github.io](https://cyrrxin7.github.io) |
 
-## 開發環境與啟動
+## 舊版開發環境與啟動
 
-需要 Windows 11 x64、Python 3.12、WebView2，以及完整 CPU App 的執行資產，包括語言模型、ASR 模型、llama-server 與 Node／MCP。執行資產可從上方 Windows 發行檔案取得。詳細步驟見[開發與打包說明](docs/development.md)。
+需要 Windows 11 x64、Python 3.12、WebView2，以及完整 CPU App 的執行資產，包括語言模型、ASR 模型、llama-server 與 Node／MCP。以下步驟對應舊版原始碼與其執行資產；v0.4.2 ZIP 使用上方啟動方式。舊版詳細步驟見[開發與打包說明](docs/development.md)。
 
 在 PowerShell 切換至倉庫目錄後執行：
 
@@ -126,4 +136,4 @@ docs/      研究規格、系統設計、測試方法與驗證紀錄
 
 原始程式授權條款見 [LICENSE](LICENSE)，第三方來源與授權見 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
-前期開發紀錄：[GhostReflex_System](https://github.com/yo20ywork-max/GhostReflex_System)。目前版本資訊見[發行紀錄](docs/releases/2026-11-28.md)。
+前期開發紀錄：[GhostReflex_System](https://github.com/yo20ywork-max/GhostReflex_System)。目前版本資訊見[最新發行頁面](https://github.com/marvoireflexai/MarVoiReflex/releases/latest)，舊版資訊見[歷史發行紀錄](docs/releases/2026-11-28.md)。
