@@ -22,15 +22,15 @@
 
 ## 團隊資料
 
-成員姓名、學號、分工與 Email 已整理。照片與個人網站於資料齊備後補入簡報封面及Q&A頁。
+成員姓名、學號、分工與 Email 已整理。以下個人網站更新於 2026-11-30；成員照片仍待提供。
 
-| 姓名 | 個人 github.io | 照片 |
+| 姓名 | 個人網站 | 照片 |
 |---|---|---|
-| 唐丞佑 | 尚未建立 | 待提供 |
-| 劉邦昱 | 尚未建立 | 待提供 |
-| 劉芮妘 | 尚未建立 | 待提供 |
-| 李心愉 | 尚未建立 | 待提供 |
+| 唐丞佑 | [danieldowork.com](https://danieldowork.com) | 待提供 |
+| 劉邦昱 | [xvxxeo.github.io/xvxxeo/](https://xvxxeo.github.io/xvxxeo/) | 待提供 |
+| 劉芮妘 | [311259005.github.io](https://311259005.github.io) | 待提供 |
+| 李心愉 | [cyrrxin7.github.io](https://cyrrxin7.github.io) | 待提供 |
 
-專案倉庫：[MarVoiReflex](https://github.com/yo20ywork-max/MarVoiReflex)。專題網站規劃中。
+專案倉庫：[MarVoiReflex](https://github.com/marvoireflexai/MarVoiReflex)。專題網站：[MarVoiReflex](https://marvoireflexai.github.io/MarVoiReflex/)。
 
 完整資料與驗證進度見[成果資料清單](project-readiness.md)。
