@@ -1,6 +1,23 @@
-# Windows 使用指南｜Gemma 4 E2B Vision
+# MarVoiReflex 使用指南｜v0.4.2
 
-**[下載 Windows 一鍵安裝／啟動工具](https://github.com/marvoireflexai/MarVoiReflex/releases/download/v0.3.3-search-speed-20261128/MarVoiReflex-Download-Windows.cmd)** ／ [新版發行頁面](https://github.com/marvoireflexai/MarVoiReflex/releases/tag/v0.3.3-search-speed-20261128)
+目前主要下載版本為 **v0.4.2**，提供 Windows x64、Mac Apple Silicon 與 Mac Intel 的本機唯讀搜尋。
+
+**[查看 v0.4.2 下載與安裝說明](downloads.md)** ／ [最新發行頁面](https://github.com/marvoireflexai/MarVoiReflex/releases/latest)
+
+## v0.4.2 快速開始
+
+1. 在[下載與安裝說明](downloads.md)選擇符合電腦架構的 ZIP，完整解壓縮。
+2. Windows 執行 `Start-MarVoiReflex-Preview.cmd`；Mac 保留整個資料夾內的 .app、web 與啟動腳本，執行 `MarVoiReflex-Install.command`。
+3. 依提示同意下載並校驗模型。Windows 約 775 MB；Mac 約 1.05 GB，兩者皆不需要 API Key 或另外安裝 Python。
+4. 在任務頁明確授權本機檔案搜尋，再選擇建立圖片內容索引；索引完成的內容即可用於圖片、OCR 文字與參考 LOGO 搜尋。
+
+此版專注唯讀檔案與圖片搜尋，使用 SenseVoice 辨識和 Breeze2 神經語音回覆。一般聊天、分類搬移屬於下方舊版流程；v0.4.2 不會以舊版更新包覆蓋現有安裝。下載來源、功能範圍與驗證限制請以[當前安裝說明](downloads.md)及對應版本的發行紀錄為準。
+
+## 歷史指南｜v0.3.3 Gemma 4 E2B Vision
+
+以下保留 v0.3.3 的一鍵工具、模型及素材整理操作，適用於既有舊版安裝。新安裝請使用上方 v0.4.2 入口。
+
+**[下載 Windows 一鍵安裝／啟動工具](https://github.com/marvoireflexai/MarVoiReflex/releases/download/v0.3.3-search-speed-20261128/MarVoiReflex-Download-Windows.cmd)** ／ [v0.3.3 歷史發行頁面](https://github.com/marvoireflexai/MarVoiReflex/releases/tag/v0.3.3-search-speed-20261128)
 
 此版本預設使用 Gemma 4 E2B IT QAT Q4_0 及視覺 projector。首次需下載 App、3.35 GB 語言權重和 0.99 GB 視覺權重，合計約 5.06 GB（含任務修正包）。模型由 Google 官方來源下載，校驗 SHA-256 後放置到正確位置。無需 GitHub 帳號、API Key、獨顯、另外安裝 Python 或 Node.js。
 
