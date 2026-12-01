@@ -14,11 +14,14 @@ class Runtime:
     def __init__(self,presentation_files=None):
         self.presentation=presentation_files is not None;self.search_only=os.environ.get("MARVOI_SEARCH_ONLY")=="1"
         self.root=data_root();self.root.mkdir(parents=True,exist_ok=True);self.services=self.make_services();self.voice=VoiceEngine();self.ready=False;self.error=None;self.phase='正在準備本機模型…';self.op_lock=threading.RLock();self.state_lock=threading.RLock();self.call_id=None;self.generation=0;self.speech_chunks=None;self.speech_lock=threading.RLock();self.chat_history=[];self.close_timer=None;self.client_attached=False
+        from scoped_search import ScopeStore
+        options=dict(excluded=(bundle_root(),),max_entries=None if self.search_only else 500000,max_seconds=None if self.search_only else 120)
         if self.presentation:
             from presentation import roots_for
-            self.local_files=LocalFiles(self.root,excluded=(bundle_root(),),discover=lambda mode:roots_for(presentation_files),presentation=True)
-            self.local_files.set_scope('personal')
-        else:self.local_files=LocalFiles(self.root,excluded=(bundle_root(),),max_entries=None if self.search_only else 500000,max_seconds=None if self.search_only else 120)
+            options.update(discover=lambda mode:roots_for(presentation_files),presentation=True)
+        self.scope_lock=threading.RLock()
+        self.scopes=ScopeStore(self.root,options,presentation=self.presentation)
+        self.local_files=self.scopes.active
         self.local_vision=None;self.image_index=None;self.result_files=ResultFiles(self.root,self.local_files);self.search_progress=SearchProgress()
     def make_services(self):
         if self.search_only:
@@ -210,12 +213,18 @@ class Runtime:
             result['file_results']=rows
         return result
     def local_status(self):
-        status=self.local_files.status()
-        status['image_index']=self.image_index.status() if self.image_index else None
-        return status
+        with self.scope_lock:
+            status=self.local_files.status()
+            status['image_index']=self.image_index.status() if self.image_index else None
+            return status
     def enable_image_index(self):
-        if not self.image_index:raise ValueError('本版本未提供持久圖片索引。')
-        self.image_index.enable();return self.local_status()
+        with self.scope_lock:
+            if not self.image_index:raise ValueError('本版本未提供持久圖片索引。')
+            self.image_index.enable();return self.local_status()
+    def refresh_local(self):
+        self.search_progress.cancel_local()
+        with self.scope_lock:
+            self.local_files.refresh();return self.local_status()
     def logo_search(self,raw):
         if not self.ready or not self.image_index:raise ValueError('目前無法執行參考圖搜尋。')
         if not self.op_lock.acquire(blocking=False):raise RuntimeError('BUSY')
@@ -225,22 +234,30 @@ class Runtime:
                 try:return self.attach_local_results(self.image_index.query(mode='logo',reference=raw,progress=self.search_progress))
                 except SearchCancelled as e:return {'status':'cancelled','mode':'task','text':str(e),'selected':[]}
         finally:self.op_lock.release()
-    def set_local_scope(self,mode):
-        if (MAC or self.presentation) and mode=='drives':raise PermissionError('展示模式僅限合成素材。')
+    def set_local_scope(self,mode,folder=None):
+        if (MAC or self.presentation) and mode=='drives':raise PermissionError('此平台或展示模式不提供全磁碟搜尋。')
+        if mode=='folder':self.scopes.folder.validate_folder(folder)
         self.search_progress.cancel_local()
-        if self.image_index:self.image_index.stop()
-        result=self.local_files.set_scope(mode)
-        if self.search_only:
-            from fast_vision import FastVision
-            from image_library import ImageLibrary
-            self.local_vision=FastVision()
-            self.image_index=ImageLibrary(self.local_files,self.local_vision)
-        if self.local_vision:
-            if self.search_only:pass
-            else:
+        with self.op_lock,self.scope_lock:
+            if self.image_index:self.image_index.stop()
+            try:self.scopes.switch(mode,folder)
+            except Exception:
+                if self.image_index:
+                    from image_library import ImageLibrary
+                    self.image_index=ImageLibrary(self.scopes.active,self.local_vision);self.image_index.resume()
+                raise
+            self.local_files=self.scopes.active
+            self.result_files.local=self.local_files
+            if self.search_only:
+                from fast_vision import FastVision
+                from image_library import ImageLibrary
+                self.local_vision=FastVision()
+                self.image_index=ImageLibrary(self.local_files,self.local_vision)
+                self.image_index.resume()
+            elif self.local_vision:
                 from vision_search import VisionSearch
                 self.local_vision=VisionSearch(persistent=False)
-        return self.local_status()
+            return self.local_status()
     def local_continue(self):
         if not self.ready:raise RuntimeError('本機模型尚未就緒。')
         if not self.op_lock.acquire(blocking=False):raise RuntimeError('BUSY')
@@ -354,6 +371,6 @@ class Runtime:
     def stop(self):
         self.call_end();self.voice.close()
         if self.image_index:self.image_index.stop()
-        self.local_files.close()
+        self.scopes.close()
         if getattr(self,'semantic_assets',None):self.semantic_assets.close()
         self.services.stop()

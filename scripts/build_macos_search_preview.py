@@ -5,6 +5,7 @@ from pathlib import Path
 import hashlib,importlib.metadata as md,json,os,platform,shutil,subprocess,sys,tempfile,zipfile
 ROOT=Path(__file__).resolve().parents[1]
 ARCH=platform.machine()
+os.environ['MACOSX_DEPLOYMENT_TARGET']='14.0'
 NAME='MarVoiReflex'
 def run(*args,**kwargs):return subprocess.run([str(x) for x in args],check=True,**kwargs)
 def sha(path):
@@ -56,25 +57,33 @@ def main():
         spec=dist/'MarVoiReflex.spec'
         source=spec.read_text(encoding='utf-8')
         assert 'BUNDLE(' in source and 'console=False' in source
-        spec.write_text(source.replace('console=False','console=True'),encoding='utf-8')
+        source=source.replace('console=False','console=True')
+        assert "bundle_identifier='ai.marvoireflex.searchpreview'" in source
+        source=source.replace("bundle_identifier='ai.marvoireflex.searchpreview'","bundle_identifier='ai.marvoireflex.searchpreview', info_plist={'LSMinimumSystemVersion':'14.0'}")
+        spec.write_text(source,encoding='utf-8')
         run(sys.executable,'-m','PyInstaller','--noconfirm','--distpath',dist/'pyinstaller','--workpath',dist/'work',spec,cwd=ROOT)
         app=folder/'MarVoiReflex.app';shutil.move(str(dist/'pyinstaller/MarVoiReflex.app'),str(app))
         exe=app/'Contents/MacOS/MarVoiReflex'
         run('/usr/bin/codesign','--verify','--deep','--strict',app)
         run('/usr/bin/lipo',exe,'-verify_arch',ARCH)
         report['passed'].append('native_bundle_and_architecture')
+        from check_macos_minimum import check
+        report['macos14_static_compatibility']=check(app)
+        report['passed'].append('macos14_binary_minimum_audit')
         report['exe_sha256']=sha(exe)
         shutil.copytree(ROOT/'web',folder/'web')
         for p in ('LICENSE','THIRD_PARTY_NOTICES.md'):shutil.copy2(ROOT/p,folder/p)
         shutil.copy2(ROOT/'docs/macos-search-preview.md',folder/'README-macOS.md')
         shutil.copy2(ROOT/'docs/v04-preview.md',folder/'README-v04.md')
-        for p in ('MarVoiReflex-Install.command','MarVoiReflex-Microphone.command','download_macos_preview_models.sh'):
+        for p in ('MarVoiReflex-Install.command','MarVoiReflex-Microphone.command','MarVoiReflex-Diagnose.command','download_macos_preview_models.sh'):
             f=folder/p;shutil.copy2(ROOT/'scripts'/p,f);f.chmod(0o755)
         (folder/'architecture.txt').write_text(ARCH+'\n',encoding='ascii')
         licenses(folder)
         run('/bin/bash',folder/'download_macos_preview_models.sh','--download')
         run('/bin/bash',folder/'download_macos_preview_models.sh','--verify-only')
         report['passed'].append('upstream_weight_hashes')
+        run(exe,'--diagnose')
+        report['native_diagnostic_passed']=True
         with tempfile.TemporaryDirectory() as d:
             font=Path(d)/'NotoSansTC.ttf'
             # Only used for generating isolated OCR/logo fixtures; never put into release.
@@ -89,6 +98,7 @@ def main():
                 ('image_voice_thumbnail','test_visual_search_v04.py',('--exe',exe,'--browser')),
                 ('ocr_logo_and_microphone_ui','test_image_index_api_v042.py',('--exe',exe,'--browser')),
                 ('persistent_index_68_fixture','test_image_library_v042.py',()),
+                ('scoped_search_and_large_ui','test_v043_presentation.py',('--exe',exe,'--browser')),
             ]:
                 report[label]=test(script,dist/f'validation-{ARCH}-{label}.log',env,*args)
                 report['passed'].append(label)
@@ -96,7 +106,7 @@ def main():
         shutil.rmtree(folder/'assets')
         run('/usr/bin/codesign','--verify','--deep','--strict',app)
         assert list(app.rglob('ch_PP-OCRv4_rec_infer.onnx')),'Missing bundled OCR model'
-        archive=dist/f'MarVoiReflex-v0.4.2-macOS-{ARCH}.zip'
+        archive=dist/f'MarVoiReflex-v0.4.3-macOS-{ARCH}.zip'
         run('/usr/bin/ditto','-c','-k','--sequesterRsrc','--keepParent',folder,archive)
         with zipfile.ZipFile(archive) as z:
             assert z.testzip() is None

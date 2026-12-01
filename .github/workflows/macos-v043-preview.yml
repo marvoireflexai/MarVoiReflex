@@ -1,0 +1,106 @@
+name: macOS v0.4.3 search preview
+on:
+  push:
+    branches: [feature/v0.4.3-presentation]
+    paths:
+      - 'src/**'
+      - 'scripts/**'
+      - 'requirements-macos-search-preview.txt'
+      - 'ui/**'
+      - 'web/**'
+      - '.github/workflows/macos-v043-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: macos-v043-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    name: Native build and validation (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+            python_arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+            python_arch: x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: ${{ matrix.python_arch }}
+      - name: Install architecture-specific native wheels
+        run: |
+          python -m pip install --disable-pip-version-check --only-binary=:all: -r requirements-macos-search-preview.txt
+          python -m compileall -q src scripts
+          python -c "import platform; assert platform.machine()=='${{ matrix.arch }}'"
+          python -m playwright install chromium
+      - name: Build and validate frozen application
+        run: python -u scripts/build_macos_search_preview.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MarVoiReflex-v043-macOS-${{ matrix.arch }}
+          path: |
+            dist-macos/MarVoiReflex-v0.4.3-macOS-${{ matrix.arch }}.zip
+            dist-macos/SHA256SUMS-${{ matrix.arch }}.txt
+            dist-macos/validation-${{ matrix.arch }}.json
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: Mac-v043-diagnostics-${{ matrix.arch }}
+          path: |
+            dist-macos/validation-*.log
+            dist-macos/validation-*.json
+          if-no-files-found: ignore
+      - name: Upload validation logs
+        uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: Mac-v043-validation-logs-${{ matrix.arch }}
+          path: dist-macos/validation-*.log
+          if-no-files-found: error
+  publish:
+    # Each architecture publishes only if its own validated artifact exists,
+    # even when the sibling build fails.
+    needs: build
+    if: always() && !cancelled() && github.ref == 'refs/heads/feature/v0.4.3-presentation'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            label: Apple Silicon
+          - arch: x86_64
+            label: Intel
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: MarVoiReflex-v043-macOS-${{ matrix.arch }}
+          path: release
+      - name: Publish only verified native package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ARCH: ${{ matrix.arch }}
+          LABEL: ${{ matrix.label }}
+        run: |
+          set -euo pipefail
+          cd release
+          sha256sum -c "SHA256SUMS-$ARCH.txt"
+          python -c "import json,os; r=json.load(open('validation-'+os.environ['ARCH']+'.json')); assert r['success'] and r['arch']==os.environ['ARCH'] and len(r['passed'])==9 and r['macos14_static_compatibility']['passed'] and not r['physical_microphone_tested']"
+          tag="v0.4.3-macos-$ARCH-${GITHUB_SHA:0:7}"
+          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false --title "MarVoiReflex v0.4.3 | macOS $LABEL Preview" --notes "Native $LABEL search preview. Tested on a GitHub-hosted macOS runner; includes SenseVoice, neural Breeze2 speech, persistent image index, RapidOCR, reference-logo search, document and file search. Extract the complete ZIP and run MarVoiReflex-Install.command. First launch asks to download and verify ~1.05 GB model weights. No Python or API key required. CPU only, read-only external files, browser interface. Ad-hoc signed, not Apple notarized. Includes selected-folder isolation, enlarged results and both task text inputs. Binary minimum-OS audit targets macOS 14; actual macOS 14 device and physical microphone not validated. Windows releases remain unchanged. See attached validation JSON and docs/macos-search-preview.md." ./*.zip ./*.txt ./*.json

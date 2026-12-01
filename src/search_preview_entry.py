@@ -3,6 +3,9 @@ import os,sys,traceback
 from pathlib import Path
 
 def run():
+    if '--diagnose' in sys.argv:
+        from preview_diagnostics import run as diagnose
+        raise SystemExit(diagnose())
     if '--no-browser' in sys.argv:
         from startup_trace import enable,mark
         enable();mark('before-main-import')

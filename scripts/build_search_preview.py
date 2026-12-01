@@ -13,7 +13,7 @@ cmd=[sys.executable,'-m','PyInstaller','--noconfirm','--onedir','--console','--n
      '--collect-binaries','ctranslate2','--collect-all','pypdf','--collect-all','onnxruntime','--collect-all','tokenizers','--collect-all','rapidocr_onnxruntime','--collect-all','cv2','--collect-all','shapely','--hidden-import','pyclipper',
      '--hidden-import','pythoncom','--hidden-import','win32com.client',
      '--copy-metadata','sherpa-onnx','--copy-metadata','sherpa-onnx-core','--collect-submodules','huggingface_hub','--copy-metadata','huggingface-hub']
-for n in ['torch','tensorflow','transformers','PySide6','PyQt6','PyQt5','tkinter','matplotlib','pandas','scipy','IPython','pyarrow','pytest','webview','moonshine_voice','rapidocr_onnxruntime','ctranslate2.converters','ctranslate2.specs']:
+for n in ['torch','tensorflow','transformers','PySide6','PyQt6','PyQt5','tkinter','matplotlib','pandas','scipy','IPython','pyarrow','pytest','webview','moonshine_voice','ctranslate2.converters','ctranslate2.specs']:
     cmd+=['--exclude-module',n]
 subprocess.run(cmd+[str(ROOT/'src/search_preview_entry.py')],cwd=ROOT,check=True)
 out=ROOT/'dist/search-preview'/name

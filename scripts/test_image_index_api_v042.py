@@ -50,6 +50,7 @@ def main():
                 page=browser.new_page(viewport={'width':1280,'height':900});errors=[]
                 page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept())
                 page.goto(state['url'],wait_until='domcontentloaded');page.locator('#taskTab').click()
+                page.locator('#scopeDetails summary').click()
                 expect(page.locator('#imageIndexEnable')).to_be_visible(timeout=15000)
                 page.locator('#imageIndexEnable').click()
             else:post('/api/local/image-index',{'consent':True})

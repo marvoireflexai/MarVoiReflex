@@ -147,15 +147,41 @@ def parse_query(text,visual=False,clock=None):
     return {'keyword':keyword.casefold(),'extensions':extensions,'scope':scope,'drive':drive[1].upper()+':' if drive else None,'lo':lo,'hi':hi,'visual':visual,'query':text,'content_query':content_query}
 
 class LocalFiles:
-    def __init__(self,root,excluded=(),discover=discover_roots,max_entries=500000,max_seconds=120,presentation=False):
+    def __init__(self,root,excluded=(),discover=discover_roots,max_entries=500000,max_seconds=120,presentation=False,autoload=True):
         self.root=Path(root)/'local-search';self.root.mkdir(parents=True,exist_ok=True)
         self.db=self.root/'files.sqlite3';self.settings=self.root/'consent.json'
         self.discover=discover;self.presentation=presentation;self.excluded=tuple(Path(p).absolute() for p in (*excluded,root));self.max_entries=max_entries;self.max_seconds=max_seconds
         self.lock=threading.RLock();self.mode=None;self.roots=[];self.epoch=0;self.worker=None;self.state='disabled';self.count=0;self.skipped=0;self.last_scan=0;self.results={};self.last=None
+        if autoload:self.restore()
+    def restore(self):
         try:
             v=json.loads(self.settings.read_text(encoding='utf-8'))
-            if v.get('version') in (1,2) and v.get('mode') in ('personal','drives'):self.set_scope(v['mode'],resume=v)
-        except (OSError,ValueError,TypeError):pass
+            if v.get('version') not in (1,2):return False
+            mode=v.get('mode')
+            if mode in ('personal','drives'):self.set_scope(mode,resume=v);return True
+            if mode=='folder':
+                roots=v.get('roots',[])
+                if len(roots)!=1 or roots[0][1]!='folder':return False
+                self.set_scope('folder',resume=v,folder=roots[0][0]);return True
+        except (OSError,ValueError,TypeError,IndexError):pass
+        return False
+    def validate_folder(self,value):
+        if not isinstance(value,(str,Path)) or not str(value).strip():raise ValueError('請選擇資料夾。')
+        p=Path(value).expanduser()
+        if not plain_path(p) or p==Path(p.anchor) or p==Path.home():raise PermissionError('請選擇單一資料夾，不可選整個磁碟或家目錄。')
+        if self._excluded(p) or not p.is_dir():raise PermissionError('資料夾不存在、不可存取或屬於應用程式資料。')
+        if os.name=='nt':
+            import ctypes
+            if ctypes.windll.kernel32.GetDriveTypeW(p.anchor) not in (2,3):raise PermissionError('僅支援本機固定或外接磁碟。')
+        if not all(safe_stat(q,True) for q in (p,*p.parents)):raise PermissionError('不支援連結、離線或不可存取的位置。')
+        if not all(normal_name(part,True) or part.casefold()=='users' or (self.presentation and part.casefold()=='mvr-presentation') for part in p.parts[1:]):raise PermissionError('系統或敏感資料夾不可授權。')
+        if self.presentation:
+            allowed=[Path(r).absolute() for r,_ in self.discover('personal')]
+            if not any(p==r or p.is_relative_to(r) for r in allowed):raise PermissionError('隔離展示模式只能選擇展示素材內的資料夾。')
+        try:
+            with os.scandir(p) as entries:next(entries,None)
+        except OSError as exc:raise PermissionError('作業系統不允許讀取這個資料夾。') from exc
+        return p
     @contextmanager
     def _db(self):
         c=sqlite3.connect(self.db,timeout=5)
@@ -206,15 +232,16 @@ class LocalFiles:
         return p
     def status(self):
         with self.lock:return {'mode':self.mode,'state':self.state,'indexed':self.count,'skipped':self.skipped,'roots':[{'path':str(p),'kind':k} for p,k in self.roots]}
-    def set_scope(self,mode,resume=None):
+    def set_scope(self,mode,resume=None,folder=None):
         if sys.platform=='darwin' and mode=='drives':raise PermissionError('macOS 預覽僅搜尋明確授權的個人資料夾。')
-        if mode not in ('personal','drives',None):raise ValueError('無效搜尋範圍。')
+        if mode not in ('personal','drives','folder',None):raise ValueError('無效搜尋範圍。')
+        selected=self.validate_folder(folder) if mode=='folder' else None
         with self.lock:
             self.epoch+=1;self.mode=None;self.results={};self.last=None;self.roots=[];self.count=0;self.skipped=0
             if mode is None:
                 self._clear_db();self.settings.unlink(missing_ok=True);self.state='disabled';return self.status()
             roots=[]
-            for p,k in self.discover(mode):
+            for p,k in ([(selected,'folder')] if selected is not None else self.discover(mode)):
                 p=Path(p).absolute()
                 if plain_path(p) and not self._excluded(p) and safe_stat(p) and all(safe_stat(q,True) for q in p.parents) and all(normal_name(part,True) or part.casefold()=='users' or (self.presentation and part.casefold()=='mvr-presentation') for part in p.parts[1:]):
                     if not any(p==r for r,_ in roots):roots.append((p,k))
@@ -337,6 +364,9 @@ class LocalFiles:
             p=self._result_path(id)
             open_target(p,reveal=True)
             return {'ok':True}
+    def pause(self):
+        with self.lock:
+            self.epoch+=1;self.results={};self.last=None;self.mode=None;self.roots=[];self.state='paused';self.count=0
     def close(self):
         with self.lock:self.epoch+=1;self.results={};self.last=None
     def search(self,text,visual=False,classifier=None,continuation=False,progress=None,fast_vision=False):

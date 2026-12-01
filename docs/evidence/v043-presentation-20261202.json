@@ -1,0 +1,33 @@
+{
+  "date": "2026-12-02",
+  "source_windows": {
+    "scope": {
+      "persistent_folder_selection": true,
+      "broad_index_preserved": true,
+      "old_handle_rejected": true,
+      "inactive_broad_scanner_not_started": true,
+      "revocation_clears_both": true
+    },
+    "scoped_images": 3,
+    "outside_pdf_excluded": true,
+    "old_broad_result_rejected": true,
+    "broad_image_index_reused": true,
+    "original_bytes_verified": true,
+    "consent_required": true,
+    "outside_presentation_rejected": true,
+    "ui": {
+      "preview_px": [
+        1216,
+        662.390625
+      ],
+      "task_dock_three_viewports": true,
+      "call_text_task": true,
+      "grid_toggle": true,
+      "thumbnail_click": true,
+      "js_errors": []
+    }
+  },
+  "real_mac14_tested": false,
+  "native_picker_manually_tested": false,
+  "physical_microphone_tested": false
+}

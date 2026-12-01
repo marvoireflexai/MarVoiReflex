@@ -3,6 +3,7 @@ import argparse,atexit,http.cookies,json,mimetypes,os,re,secrets,shutil,subproce
 from performance import cpu_threads
 os.environ.update(CUDA_VISIBLE_DEVICES='-1',ROCR_VISIBLE_DEVICES='',GGML_VK_VISIBLE_DEVICES='',OMP_NUM_THREADS=str(cpu_threads()),MKL_NUM_THREADS='1',OPENBLAS_NUM_THREADS='1',TOKENIZERS_PARALLELISM='false',HF_HUB_OFFLINE='1',TRANSFORMERS_OFFLINE='1')
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+APP_VERSION='0.4.3'
 
 def main():
     from platform_support import MAC,lock_instance,open_browser,write_json
@@ -43,6 +44,7 @@ def main():
     except OSError:
         if args.no_browser:raise RuntimeError('此資料夾的助理已經啟動。')
         state=json.loads((root/'connection.json').read_text(encoding='utf-8'))
+        if args.search_only and state.get('version')!=APP_VERSION:raise RuntimeError('舊版本仍在執行。請關閉舊程式及其瀏覽器頁面，再啟動 v0.4.3。')
         requests.get(state['origin']+'/api/status',headers={'X-MarVoi-Key':state['token']},timeout=3).raise_for_status()
         if state.get('native'):
             requests.post(state['origin']+'/api/window',headers={'X-MarVoi-Key':state['token']},json={'action':'show'},timeout=5).raise_for_status()
@@ -82,7 +84,7 @@ def main():
             if path in ['/live.js','/audio-worklet.js']:
                 p=web/path.lstrip('/');data=p.read_bytes();self.send_response(200);self.send_header('Content-Type','application/javascript; charset=utf-8');self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data);return
             if not self.auth():self.fail(403,'Unauthorized');return
-            if path=='/api/status':self.reply(200,{'ready':runtime.ready,'error':runtime.error,'phase':runtime.phase,'presentation':runtime.presentation,'search_only':runtime.search_only,'platform':sys.platform,'vision_ready':bool(runtime.search_only and runtime.local_vision and runtime.local_vision.available()),'CPU_only':True,'scope':'materials','voice_ready':runtime.voice.model is not None or runtime.voice.moonshine_ready or runtime.voice.fast_ready,'asr':runtime.voice.asr_name,'advanced_configured':bool(__import__('model_router').local_endpoint(os.environ.get('MARVOI_ADVANCED_URL')))});return
+            if path=='/api/status':self.reply(200,{'version':APP_VERSION,'ready':runtime.ready,'error':runtime.error,'phase':runtime.phase,'presentation':runtime.presentation,'search_only':runtime.search_only,'platform':sys.platform,'vision_ready':bool(runtime.search_only and runtime.local_vision and runtime.local_vision.available()),'CPU_only':True,'scope':'materials','voice_ready':runtime.voice.model is not None or runtime.voice.moonshine_ready or runtime.voice.fast_ready,'asr':runtime.voice.asr_name,'advanced_configured':bool(__import__('model_router').local_endpoint(os.environ.get('MARVOI_ADVANCED_URL')))});return
             if path=='/api/search/status':self.reply(200,{'progress':runtime.search_progress.status()});return
             if path=='/api/local/status':self.reply(200,runtime.local_status());return
             if path=='/api/assets':
@@ -146,14 +148,18 @@ def main():
                     if v.get('consent') is not True:raise PermissionError('需要明確同意儲存本機圖片內容索引。')
                     self.reply(200,runtime.enable_image_index());return
                 if path=='/api/search/cancel':self.reply(200,{'cancelled':runtime.search_progress.cancel(v.get('id'))});return
+                if path=='/api/local/pick-folder':
+                    # User-triggered native picker, never an LLM tool.
+                    from platform_support import choose_folder
+                    if v.get('user_action') is not True:raise PermissionError('請使用資料夾選擇按鈕。')
+                    self.reply(200,{'folder':choose_folder()});return
                 if path=='/api/local/scope':
                     # Scope is accepted only from the authenticated UI, never the LLM.
                     mode=v.get('mode')
-                    if mode is not None and (mode not in ('personal','drives') or v.get('consent') is not True):raise PermissionError('必須先確認本機搜尋授權。')
-                    self.reply(200,runtime.set_local_scope(mode));return
+                    if mode is not None and (mode not in ('personal','drives','folder') or v.get('consent') is not True):raise PermissionError('必須先確認本機搜尋授權。')
+                    self.reply(200,runtime.set_local_scope(mode,v.get('folder')));return
                 if path=='/api/local/refresh':
-                    runtime.search_progress.cancel_local()
-                    runtime.local_files.refresh();self.reply(200,runtime.local_status());return
+                    self.reply(200,runtime.refresh_local());return
                 if path=='/api/local/next':self.reply(200,{'result':runtime.local_continue()});return
                 if path=='/api/local/preview':self.reply(200,runtime.local_files.preview(v.get('id')));return
                 if path=='/api/local/reveal':self.reply(200,runtime.local_files.reveal(v.get('id')));return
@@ -210,7 +216,7 @@ def main():
         if native_shell:native_shell.destroy()
         write_json(root/'stopped.json',{'at':time.time(),'stopped':True})
     mark('before-connection-record')
-    write_json(root/'connection.json',{'origin':origin,'url':launch,'token':token,'pid':os.getpid(),'started':time.time(),'native':bool(args.native and not args.no_browser)})
+    write_json(root/'connection.json',{'version':APP_VERSION,'origin':origin,'url':launch,'token':token,'pid':os.getpid(),'started':time.time(),'native':bool(args.native and not args.no_browser)})
     threading.Thread(target=runtime.start,daemon=True).start();atexit.register(runtime.stop)
     server_thread=threading.Thread(target=server.serve_forever,kwargs={'poll_interval':.2},daemon=True);server_thread.start();trace_ready()
     try:

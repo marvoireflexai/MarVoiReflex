@@ -1,6 +1,7 @@
 'use strict';
 const liveKey=window.MARVOI_KEY;
 const voiceRuntime={stream:null,ctx:null,node:null,source:null,sink:null,callId:null,ready:false,state:'idle',epoch:0,abort:null,busy:false,speaking:false,replySource:null,recording:false,frames:[],pre:[],voicedMs:0,lastVoice:0,speechAt:0,rate:16000,noise:.003,tailUntil:0,bargedMs:0,metrics:[],taskSeq:0,textBusy:false,replyUrl:null};
+let scopeChanging=false;
 let liveReady=false,livePlan=null,typedSequence=0,taskBusy=false,loadingText='正在準備本機模型…';
 let partialEnabled=false,partialPending=false,partialFrames=[],partialUtterance=0;
 function clearPartial(){partialFrames=[];partialUtterance++;}
@@ -20,6 +21,7 @@ function bufferPartial(a,rate){
 }
 function syncTextControls(){
   $('taskSend').disabled=taskBusy;
+  $('callTaskSend').disabled=taskBusy||voiceRuntime.textBusy||voiceRuntime.busy||scopeChanging;
   $('chatSend').disabled=voiceRuntime.textBusy;
   $('taskSend').setAttribute('aria-busy',String(taskBusy));
 }
@@ -46,42 +48,58 @@ for(const prefix of ['task','call'])$(prefix+'SearchCancel').onclick=async()=>{
   try{const v=await api('/api/search/cancel',{id:p.id});if(v.cancelled)paintSearchProgress({...p,cancelling:true});}catch(e){showTaskStatus(shortError(e));}
 };
 setInterval(pollSearchProgress,350);
-function showTaskStatus(text){const node=$('taskFeedback');node.textContent=text;node.title=text;node.scrollIntoView({block:'nearest'});}
-let localScopeState=null,localPolling=false,isMacPreview=false;
+function showTaskStatus(text){const node=$('taskFeedback');node.textContent=text;node.title=text;}
+let localScopeState=null,localPolling=false,isMacPreview=false,gridResults=false;
 function paintLocalStatus(s){
   localScopeState=s;
   const active=!!s.mode;
   $('localIndexState').textContent=!active?'尚未啟用':(s.state==='scanning'?'建立索引中':s.state==='complete'?'索引就緒':s.state==='partial'?'部分索引':'索引未完成')+' · '+s.indexed+' 個檔案';
-  $('localPersonal').hidden=s.mode==='personal'||s.mode==='drives';
-  $('localDrives').hidden=isMacPreview||document.documentElement.dataset.presentation==='true'||s.mode==='drives';
+  $('localPersonal').hidden=false;
+  $('localDrives').hidden=isMacPreview||document.documentElement.dataset.presentation==='true';
+  for(const [id,kind] of [['localFolder','folder'],['localPersonal','personal'],['localDrives','drives']]){const b=$(id);b.setAttribute('aria-pressed',String(s.mode===kind));}
+  const folder=s.mode==='folder'?s.roots[0]?.path:'';
+  $('taskScopeLabel').textContent=s.mode==='folder'?'資料夾 · '+(folder||''):s.mode==='drives'?'全機搜尋':s.mode==='personal'?'個人檔案':'請先選擇搜尋範圍';
   $('localRefresh').hidden=!active;$('localRevoke').hidden=!active;
   $('localRefresh').disabled=s.state==='scanning';
+  $('callScopeLabel').textContent=$('taskScopeLabel').textContent;
   $('localRoots').hidden=!active;
   $('localRoots').textContent=active?'已授權範圍：\\n'+s.roots.map(r=>r.path).join('\\n'):'';
   const v=s.image_index;$('imageIndexPanel').hidden=!active||!v;
   if(v){$('imageIndexState').textContent=!v.enabled?'圖片內容索引尚未啟用':(v.state==='complete'?'圖片索引完成':v.state==='error'?'索引發生錯誤':'正在索引／部分完成')+' · '+v.indexed+'/'+v.total+' 張 · OCR '+v.ocr+' 張 · LOGO 特徵 '+v.logo+' 張'+(v.errors?' · '+v.errors+' 張待重試':'');$('imageIndexEnable').textContent=v.enabled?'重試未完成圖片':'建立圖片內容索引';$('logoReference').disabled=!v.enabled||!v.logo;}
 }
 async function refreshLocalStatus(){
-  if(localPolling)return;localPolling=true;
-  try{paintLocalStatus(await api('/api/local/status',{}, {method:'GET'}));}catch(e){$('localIndexState').textContent='無法取得索引狀態';}
+  if(localPolling||scopeChanging)return;localPolling=true;
+  const seq=typedSequence;
+  try{const s=await api('/api/local/status',{}, {method:'GET'});if(!scopeChanging&&seq===typedSequence)paintLocalStatus(s);}catch(e){$('localIndexState').textContent='無法取得索引狀態';}
   finally{localPolling=false;}
 }
-async function changeLocalScope(mode){
+async function changeLocalScope(mode,folder=null){
+  if(scopeChanging)return false;
   if(mode==='personal'&&!window.confirm(isMacPreview?'允許唯讀搜尋個人桌面、下載、文件、圖片、影片與音樂等可讀資料夾？索引保存在本機，不會傳送檔案。':'允許唯讀搜尋個人桌面、下載、文件、圖片及帳號資料夾？索引保存在本機，不會傳送檔案。'))return;
   if(mode==='drives'&&!window.confirm('授權搜尋本機固定及外接磁碟中目前帳號可讀取的常見文件、圖片和媒體。排除系統與常見敏感位置；資料不會傳至雲端。此功能為唯讀。是否啟用？'))return;
-  if(mode===null&&!window.confirm('停用本機搜尋並清除本機檔案索引及結果，不會刪除原始檔案。是否繼續？'))return;
+  if(mode===null&&!window.confirm('停用本機搜尋並清除個人、全機及指定資料夾的索引與結果，不會刪除原始檔案。是否繼續？'))return;
+  scopeChanging=true;typedSequence++;if(callActive)interruptReply();syncTextControls();
   try{
-    paintLocalStatus(await api('/api/local/scope',{mode,consent:mode!==null}));typedSequence++;$('callFiles').replaceChildren();$('callFiles').hidden=true;if(fileDialog.open)fileDialog.close();
+    const selected=await api('/api/local/scope',{mode,folder,consent:mode!==null});
+    paintLocalStatus(selected);typedSequence++;$('callFiles').replaceChildren();$('callFiles').hidden=true;$('callTaskStatus').hidden=true;$('callTaskStatus').textContent='';$('callTranscript').textContent='';if(fileDialog.open)fileDialog.close();
     $('localNext').hidden=true;$('localPreview').hidden=true;$('localPreview').textContent='';
-    if(!mode){$('files').replaceChildren();$('files').hidden=true;$('empty').hidden=false;showTaskStatus('已停用本機搜尋並清除索引。');}
-    else showTaskStatus('已授權本機檔案搜尋。索引建立時也可以搜尋已完成的部分。');
-  }catch(e){showTaskStatus(shortError(e));}
+    $('files').replaceChildren();$('files').hidden=true;$('empty').hidden=false;$('resultCount').textContent='';$('previewBadge').hidden=true;
+    if(!mode)showTaskStatus('已停用本機搜尋並清除索引。');
+    else showTaskStatus(mode==='folder'?'已切換至指定資料夾，只搜尋此資料夾與子資料夾。':'已切換搜尋範圍。索引建立時也可以搜尋已完成的部分。');
+    return true;
+  }catch(e){showTaskStatus(shortError(e));$('folderError').textContent=shortError(e);return false;}
+  finally{scopeChanging=false;syncTextControls();}
 }
+$('localFolder').onclick=()=>{$('folderPath').value=localScopeState?.mode==='folder'?localScopeState.roots[0]?.path||'':'';$('folderError').textContent='';$('folderDialog').showModal();$('folderPath').focus();};
+$('folderClose').onclick=$('folderCancel').onclick=()=>$('folderDialog').close();
+$('folderBrowse').onclick=async()=>{const b=$('folderBrowse');b.disabled=true;$('folderError').textContent='請在系統視窗選擇資料夾…';try{const v=await api('/api/local/pick-folder',{user_action:true});if(v.folder)$('folderPath').value=v.folder;$('folderError').textContent='';}catch(e){$('folderError').textContent=shortError(e);}finally{b.disabled=false;}};
+$('folderApply').onclick=async()=>{const p=$('folderPath').value.trim();if(!p){$('folderError').textContent='請選擇或輸入資料夾路徑。';return;}const b=$('folderApply');b.disabled=true;$('folderError').textContent='';try{if(await changeLocalScope('folder',p)){$('folderDialog').close();$(mode==='call'?'callTaskInput':'taskInput').focus({preventScroll:true});}}finally{b.disabled=false;}};
+$('resultLayout').onclick=()=>{gridResults=!gridResults;$('files').classList.toggle('grid-results',gridResults);$('callFiles').classList.toggle('grid-results',gridResults);$('resultLayout').setAttribute('aria-pressed',String(gridResults));$('resultLayout').textContent=gridResults?'清單檢視':'格狀檢視';};
 $('imageIndexEnable').onclick=async()=>{if(!window.confirm('允許讀取已授權圖片內容，並將圖片向量、OCR文字與局部特徵保存於本機？停用檔案搜尋將清除這些索引。'))return;try{paintLocalStatus(await api('/api/local/image-index',{consent:true}));showTaskStatus('已啟用圖片內容索引，可在建立期間搜尋已完成的部分。');}catch(e){showTaskStatus(shortError(e));}};
 $('logoReference').onclick=()=>$('logoReferenceFile').click();
 $('logoReferenceFile').onchange=async()=>{const file=$('logoReferenceFile').files[0];$('logoReferenceFile').value='';if(!file||taskBusy)return;if(file.size>16*1024*1024){showTaskStatus('參考圖最多16MB。');return;}taskBusy=true;syncTextControls();showTaskStatus('正在比對已索引圖片中的局部 LOGO 特徵…');try{const v=await api('/api/local/logo',file,{headers:{'Content-Type':'application/octet-stream'}});applyTask(v.result);}catch(e){showTaskStatus(shortError(e));}finally{taskBusy=false;syncTextControls();}};
 $('localPersonal').onclick=()=>changeLocalScope('personal');
-$('callLocalConsent').onclick=async()=>{await changeLocalScope('personal');const s=await api('/api/local/status',{}, {method:'GET'});if(s.mode){$('callLocalConsent').hidden=true;$('callTaskStatus').textContent='已授權，索引建立中。請稍後再說一次搜尋條件。';$('callTaskStatus').hidden=false;}};
+$('callLocalConsent').onclick=()=>{setMode('task');$('scopeDetails').open=false;showTaskStatus('請選擇指定資料夾、個人檔案或全機搜尋。');};
 $('localDrives').onclick=()=>changeLocalScope('drives');
 $('localRevoke').onclick=()=>changeLocalScope(null);
 $('localRefresh').onclick=async()=>{try{paintLocalStatus(await api('/api/local/refresh'));typedSequence++;$('localNext').hidden=true;$('localPreview').hidden=true;showTaskStatus('正在重新建立索引。');}catch(e){showTaskStatus(shortError(e));}};
@@ -110,6 +128,8 @@ function showFileMessage(text){
 }
 function renderFileCards(rows,host){
   host.replaceChildren();
+  host.classList.toggle('grid-results',gridResults);
+  if(host===$('files'))$('resultCount').textContent=rows.length?'本頁 '+rows.length+' 個檔案':'';
   for(const asset of rows){
     const row=document.createElement('div');row.className='file result-file-card';
     const body=document.createElement('div');body.className='file-detail';
@@ -117,15 +137,15 @@ function renderFileCards(rows,host){
     const path=document.createElement('div');path.className='path';path.style.overflowWrap='anywhere';path.textContent=asset.path;
     const reason=document.createElement('div');reason.className='path';reason.textContent=(asset.match==='uncertain'?'需確認 · ':'')+(asset.reason||'');
     const actions=document.createElement('div');actions.className='local-result-actions';
-    function add(label,fn,cls='secondary'){const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=label;b.onclick=async()=>{b.disabled=true;try{await fn();}catch(e){showFileMessage(shortError(e));}finally{b.disabled=false;}};actions.append(b);}
+    function add(label,fn,cls='secondary'){const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=label;if(label==='圖片預覽')b.dataset.preview='true';b.onclick=async()=>{b.disabled=true;try{await fn();}catch(e){showFileMessage(shortError(e));}finally{b.disabled=false;}};actions.append(b);}
     if(asset.can_open)add('開啟原檔',async()=>{await resultFile(asset,'open');showFileMessage('已開啟：'+asset.name);});
     if(asset.can_download)add('下載檔案',async()=>{const blob=await resultFile(asset,'download');const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=asset.name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);});
-    if(asset.image_preview)add('圖片預覽',async()=>{const blob=await resultFile(asset,'thumbnail');if(!row.isConnected)return;clearFilePreview();filePreviewUrl=URL.createObjectURL(blob);const dialog=$('resultPreviewDialog');const image=$('resultPreviewImage');image.src=filePreviewUrl;image.alt=asset.name;image.hidden=false;$('resultPreviewText').hidden=true;$('resultPreviewTitle').textContent=asset.name;if(!dialog.open)dialog.showModal();},'ghost');
+    if(asset.image_preview)add('圖片預覽',async()=>{const blob=await resultFile(asset,'image');if(!row.isConnected)return;clearFilePreview();filePreviewUrl=URL.createObjectURL(blob);const dialog=$('resultPreviewDialog');const image=$('resultPreviewImage');image.src=filePreviewUrl;image.alt=asset.name;image.hidden=false;$('resultPreviewText').hidden=true;$('resultPreviewTitle').textContent=asset.name;if(!dialog.open)dialog.showModal();},'ghost');
     if(asset.previewable)add('文字預覽',async()=>{const v=await resultFile(asset,'text');if(!row.isConnected)return;clearFilePreview();$('resultPreviewTitle').textContent=v.name;$('resultPreviewImage').hidden=true;$('resultPreviewText').textContent=v.text;$('resultPreviewText').hidden=false;if(!$('resultPreviewDialog').open)$('resultPreviewDialog').showModal();},'ghost');
     if(asset.source==='local')add('所在資料夾',()=>api('/api/local/reveal',{id:asset.id}),'ghost');
     if(asset.image_preview){
       const image=document.createElement('img');image.className='result-thumb';image.alt=asset.name;image.hidden=false;
-      row.append(image);cardPreviewUrls.set(image,asset);cardPreviewObserver.observe(image);
+      image.tabIndex=0;image.setAttribute('role','button');image.setAttribute('aria-label','放大預覽 '+asset.name);image.onclick=()=>actions.querySelector('button[data-preview]')?.click();image.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();image.click();}};row.append(image);cardPreviewUrls.set(image,asset);cardPreviewObserver.observe(image);
     }else{
       const mark=document.createElement('div');mark.className='result-type';mark.textContent=(asset.name.split('.').pop()||'FILE').toUpperCase();row.append(mark);
     }
@@ -171,10 +191,18 @@ updateCallUI=function(){
   $('callState').textContent=states[voiceRuntime.state]||states.idle;$('callAvatar').classList.toggle('is-active',callActive&&!callMuted);$('callTab').classList.toggle('call-active',callActive);$('callToggle').classList.toggle('is-active',callActive);$('callToggle').setAttribute('aria-pressed',String(callActive));$('callToggle').disabled=!liveReady;
   $('callToggle').title=callActive?(zh?'掛斷':'Hang up'):(zh?'開始通話':'Start call');$('callToggle').setAttribute('aria-label',$('callToggle').title);$('callMute').disabled=!callActive||!voiceRuntime.ready;$('callMute').setAttribute('aria-pressed',String(callMuted));$('callMute').innerHTML=icon(callMuted?'micOff':'mic');$('callMute').title=callMuted?(zh?'取消靜音':'Unmute'):(zh?'靜音':'Mute');$('callMute').setAttribute('aria-label',$('callMute').title);
   const stop=voiceRuntime.busy||voiceRuntime.speaking;$('callDemo').disabled=!callActive||!voiceRuntime.ready||(callMuted&&!stop);$('callDemo').innerHTML=stop?'<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>':icon('up');$('callDemo').title=stop?(zh?'打斷回覆':'Interrupt'):(zh?'送出這段語音':'Send voice');$('callDemo').setAttribute('aria-label',$('callDemo').title);
-  $('callChatMode').setAttribute('aria-pressed',String(callMode==='chat'));$('callTaskMode').setAttribute('aria-pressed',String(callMode==='task'));
+  $('callChatMode').setAttribute('aria-pressed',String(callMode==='chat'));$('callTaskMode').setAttribute('aria-pressed',String(callMode==='task'));$('callTextDock').hidden=callMode!=='task';$('callQuickChat').setAttribute('aria-pressed',String(callMode==='chat'));$('callQuickTask').setAttribute('aria-pressed',String(callMode==='task'));syncTextControls();
   document.querySelector('.call-note').textContent=callActive?(voiceRuntime.ttsReady===false?(zh?'神經語音尚未安裝，使用文字回覆':'Neural speech not installed; text replies'):(zh?'本機辨識與朗讀':'Local speech processing')):(zh?'麥克風未啟用':'Microphone off');updateCallTime();
 };
 function encodeWav(frames,rate){
+  // Older Safari may insist on the hardware sample rate (44.1/48 kHz).
+  // Resample to bounded 16 kHz PCM before upload, including partial ASR.
+  if(rate!==16000&&Number.isFinite(rate)&&rate>0){
+    const n=frames.reduce((k,f)=>k+f.length,0),src=new Float32Array(n);let at=0;for(const f of frames){src.set(f,at);at+=f.length;}
+    const ratio=rate/16000,dst=new Float32Array(Math.floor(n/ratio));
+    for(let i=0;i<dst.length;i++){const lo=Math.floor(i*ratio),hi=Math.min(n,Math.max(lo+1,Math.floor((i+1)*ratio)));let total=0;for(let j=lo;j<hi;j++)total+=src[j];dst[i]=total/(hi-lo);}
+    frames=[dst];rate=16000;
+  }
   const length=frames.reduce((n,f)=>n+f.length,0);const buffer=new ArrayBuffer(44+length*2),v=new DataView(buffer);const write=(at,s)=>{for(let i=0;i<s.length;i++)v.setUint8(at+i,s.charCodeAt(i));};write(0,'RIFF');v.setUint32(4,36+length*2,true);write(8,'WAVE');write(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);write(36,'data');v.setUint32(40,length*2,true);let at=44;for(const frame of frames)for(const x of frame){const value=Math.max(-1,Math.min(1,x));v.setInt16(at,value<0?value*32768:value*32767,true);at+=2;}return new Blob([buffer],{type:'audio/wav'});
 }
 // User-operated physical microphone acceptance; active only in the isolated demonstration.
@@ -217,7 +245,7 @@ $('micTestNext').onclick=()=>{if(!micRun||!micCases[micRun.index])return;if(!mic
 $('micTestExport').onclick=()=>{if(!micRun)return;const report={...micRun,total_cases:micCases.length,successes:micRun.results.filter(x=>x.pass).length,completed:micRun.index>=micCases.length};const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='MarVoiReflex-microphone-acceptance.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 
 function audioFrame(message){
-  if(!callActive||!voiceRuntime.ready||callMuted)return;const a=message.samples,now=performance.now();voiceRuntime.rate=message.rate;
+  if(!callActive||!voiceRuntime.ready||callMuted||scopeChanging)return;const a=message.samples,now=performance.now();voiceRuntime.rate=message.rate;
   let sum=0;for(const x of a)sum+=x*x;const rms=Math.sqrt(sum/a.length),ms=a.length/message.rate*1000;
   if(voiceRuntime.speaking){if(rms>Math.max(.045,voiceRuntime.noise*4))voiceRuntime.bargedMs+=ms;else voiceRuntime.bargedMs=0;if(voiceRuntime.bargedMs>240){voiceRuntime.bargedMs=0;interruptReply();}return;}
   if(taskBusy||voiceRuntime.textBusy||voiceRuntime.busy||now<voiceRuntime.tailUntil)return;
@@ -281,7 +309,7 @@ startCall=async function(){
   if(!liveReady||callActive)return;const epoch=++voiceRuntime.epoch;callActive=true;callMuted=false;callEnded=false;$('callLocalConsent').hidden=true;liveStatus('loading');$('callTranscript').textContent='';$('callTaskStatus').hidden=true;$('callTaskView').hidden=true;$('callFiles').replaceChildren();$('callFiles').hidden=true;
   try{
     const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});if(!callActive||epoch!==voiceRuntime.epoch){stream.getTracks().forEach(t=>t.stop());return;}voiceRuntime.stream=stream;
-    const ctx=new AudioContext({sampleRate:16000});voiceRuntime.ctx=ctx;await ctx.resume();await ctx.audioWorklet.addModule('/audio-worklet.js');const source=ctx.createMediaStreamSource(stream),node=new AudioWorkletNode(ctx,'marvoi-pcm'),sink=ctx.createGain();sink.gain.value=0;source.connect(node);node.connect(sink);sink.connect(ctx.destination);node.port.onmessage=e=>audioFrame(e.data);voiceRuntime.source=source;voiceRuntime.node=node;voiceRuntime.sink=sink;
+    const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!AudioCtx)throw new Error('瀏覽器不支援音訊輸入，請使用新版 Safari 或 Chrome。');let ctx;try{ctx=new AudioCtx({sampleRate:16000});}catch(e){ctx=new AudioCtx();}voiceRuntime.ctx=ctx;await ctx.resume();const source=ctx.createMediaStreamSource(stream),sink=ctx.createGain();let node;try{await ctx.audioWorklet.addModule('/audio-worklet.js');node=new AudioWorkletNode(ctx,'marvoi-pcm');node.port.onmessage=e=>audioFrame(e.data);}catch(e){if(!ctx.createScriptProcessor)throw e;node=ctx.createScriptProcessor(2048,1,1);node.onaudioprocess=e=>{audioFrame({samples:new Float32Array(e.inputBuffer.getChannelData(0)),rate:ctx.sampleRate});};}sink.gain.value=0;source.connect(node);node.connect(sink);sink.connect(ctx.destination);voiceRuntime.source=source;voiceRuntime.node=node;voiceRuntime.sink=sink;
     const reply=await api('/api/call/start');if(!callActive||epoch!==voiceRuntime.epoch){api('/api/call/end').catch(()=>{});return;}
     voiceRuntime.callId=reply.call_id;partialEnabled=!!reply.partial_asr;voiceRuntime.ttsReady=reply.tts_ready;voiceRuntime.ttsError=reply.tts_error;voiceRuntime.ready=true;voiceRuntime.noise=.001;callStarted=Date.now();resetCapture();if(callTimer!==null)clearInterval(callTimer);callTimer=setInterval(updateCallTime,250);liveStatus('listening');
   }catch(error){await endCall();$('callTranscript').textContent=shortError(error);liveStatus('error');}
@@ -293,8 +321,21 @@ endCall=async function(){
   voiceRuntime.speaking=false;voiceRuntime.busy=false;voiceRuntime.stream?.getTracks().forEach(t=>t.stop());voiceRuntime.stream=null;voiceRuntime.node?.disconnect();voiceRuntime.source?.disconnect();voiceRuntime.sink?.disconnect();voiceRuntime.node=null;voiceRuntime.source=null;voiceRuntime.sink=null;const ctx=voiceRuntime.ctx;voiceRuntime.ctx=null;resetCapture();liveStatus(was?'ended':'idle');if(ctx)await ctx.close().catch(()=>{});if(was)api('/api/call/end').catch(()=>{});
 };
 function switchCallMode(next){if(next===callMode)return;if(voiceRuntime.ready)interruptReply();callMode=next;updateCallUI();}
-$('callTaskView').onclick=()=>{setMode('task');window.MarVoiSidebar?.close();};
-$('callToggle').onclick=()=>callActive?endCall():startCall();$('callMute').onclick=()=>{if(!callActive||!voiceRuntime.ready)return;callMuted=!callMuted;voiceRuntime.stream?.getAudioTracks().forEach(t=>t.enabled=!callMuted);resetCapture();liveStatus(callMuted?'muted':'listening');};$('callDemo').onclick=()=>voiceRuntime.busy||voiceRuntime.speaking?interruptReply():flushVoice(true);$('callChatMode').onclick=()=>switchCallMode('chat');$('callTaskMode').onclick=()=>switchCallMode('task');
+$('callTaskView').onclick=$('callGoTask').onclick=()=>{setMode('task');$('scopeDetails').open=false;window.MarVoiSidebar?.close();};
+$('callChooseFolder').onclick=()=>{$('localFolder').click();};
+async function submitCallText(){
+  const input=$('callTaskInput'),text=input.value.trim();if(!text){input.focus();return;}
+  if(!liveReady||taskBusy||voiceRuntime.textBusy||voiceRuntime.busy||scopeChanging){$('callTaskStatus').textContent='正在處理其他任務，文字已保留。';$('callTaskStatus').hidden=false;return;}
+  if(voiceRuntime.speaking)interruptReply();
+  resetCapture();taskBusy=true;syncTextControls();const seq=++typedSequence;
+  $('callTranscript').textContent=text;$('callTaskStatus').textContent='正在搜尋…';$('callTaskStatus').hidden=false;
+  try{const v=await api('/api/text',{mode:'task',text});if(seq!==typedSequence)return;applyTask(v.result);renderFileCards(v.result.file_results||[],$('callFiles'));$('callTaskStatus').textContent=v.result.text;$('callTaskView').hidden=!v.result.file_results?.length;$('callLocalConsent').hidden=!v.result.needs_local_consent;if(!['error','clarify','refused','cancelled'].includes(v.result.status)&&input.value.trim()===text)input.value='';}
+  catch(e){$('callTaskStatus').textContent=shortError(e)+'；文字已保留。';}
+  finally{taskBusy=false;paintSearchProgress(null);syncTextControls();resetCapture();if(mode==='call')input.focus({preventScroll:true});}
+}
+$('callTaskSend').onclick=submitCallText;
+$('callTaskInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();submitCallText();}});
+$('callToggle').onclick=()=>callActive?endCall():startCall();$('callMute').onclick=()=>{if(!callActive||!voiceRuntime.ready)return;callMuted=!callMuted;voiceRuntime.stream?.getAudioTracks().forEach(t=>t.enabled=!callMuted);resetCapture();liveStatus(callMuted?'muted':'listening');};$('callDemo').onclick=()=>voiceRuntime.busy||voiceRuntime.speaking?interruptReply():flushVoice(true);$('callChatMode').onclick=()=>switchCallMode('chat');$('callTaskMode').onclick=()=>switchCallMode('task');$('callQuickChat').onclick=()=>switchCallMode('chat');$('callQuickTask').onclick=()=>switchCallMode('task');
 
 function renderTaskItems(items){
   $('files').replaceChildren();for(const item of items){const row=document.createElement('div');row.className='file';row.dataset.source=item.source;row.dataset.destination=item.destination;const sign=document.createElement('span');sign.className='file-icon';sign.innerHTML=icon(/\.(png|jpe?g|webp)$/i.test(item.name)?'image':'files');const detail=document.createElement('div');detail.className='file-detail';const name=document.createElement('div');name.className='filename';name.textContent=item.name;const path=document.createElement('div');path.className='path';path.textContent=item.source.substring(0,item.source.lastIndexOf('/')+1)+' → '+item.destination.substring(0,item.destination.lastIndexOf('/')+1);const full=document.createElement('div');full.className='path full-path';full.hidden=true;full.textContent=item.source+'\n→ '+item.destination;const toggle=document.createElement('button');toggle.className='icon-btn path-details';toggle.title='完整路徑';toggle.setAttribute('aria-label','完整路徑');toggle.innerHTML='<svg viewBox="0 0 24 24"><path d="m8 10 4 4 4-4"/></svg>';toggle.onclick=()=>{full.hidden=!full.hidden;};detail.append(name,path,full);row.append(sign,detail,toggle);$('files').append(row);}
@@ -317,7 +358,7 @@ sendChat=async function(){const input=$('chatInput'),text=input.value.trim();if(
 previewTask=async function(){
   const input=$('taskInput'),text=input.value.trim();
   if(!text){input.focus();return;}
-  if(taskBusy){showTaskStatus('上一個任務正在處理，這段文字已保留。');return;}
+  if(taskBusy||scopeChanging){showTaskStatus('上一個任務正在處理，這段文字已保留。');return;}
   if(!liveReady){showTaskStatus(loadingText+' 文字已保留，模型就緒後可重新送出。');return;}
   if(voiceRuntime.textBusy){showTaskStatus('對話尚未完成，文字已保留，請稍後重試。');return;}
   taskBusy=true;syncTextControls();

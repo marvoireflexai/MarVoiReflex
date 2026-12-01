@@ -69,11 +69,12 @@ class ResultFiles:
         return p,sha
     def get(self,source,id,action):
         if source not in ('local','workspace'):raise ValueError('無效檔案來源。')
-        if action not in ('open','download','thumbnail','text'):raise ValueError('無效操作。')
-        lock=self.local.lock if source=='local' else self.lock
+        if action not in ('open','download','thumbnail','image','text'):raise ValueError('無效操作。')
+        local=self.local
+        lock=local.lock if source=='local' else self.lock
         with lock:
             if source=='local':
-                p=self.local._result_path(id);expected=None;check=self.local.checked
+                p=local._result_path(id);expected=None;check=local.checked
             else:p,expected=self._workspace_path(id);check=self.checked
             cap=capabilities(p)
             if action=='open':
@@ -81,19 +82,19 @@ class ResultFiles:
                 if expected:
                     with p.open('rb') as f:
                         if hashlib.file_digest(f,'sha256').hexdigest()!=expected:raise PermissionError('檔案已變更。')
-                if source=='local':self.local._result_path(id)
+                if source=='local':local._result_path(id)
                 else:self._workspace_path(id)
                 open_target(p)
                 return {'ok':True,'name':p.name}
             if action=='download':
                 data=verified_read(p,check,MAX_DOWNLOAD,expected);mime='application/octet-stream'
-            elif action=='thumbnail':
+            elif action in ('thumbnail','image'):
                 if not cap['image_preview']:raise ValueError('此格式不支援圖片預覽。')
                 from PIL import Image,ImageOps
                 raw=verified_read(p,check,32*1024**2,expected)
                 with Image.open(io.BytesIO(raw)) as im:
                     if im.width*im.height>40_000_000:raise ValueError('圖片尺寸超過預覽上限。')
-                    im=ImageOps.exif_transpose(im).convert('RGB');im.thumbnail((1200,1200));b=io.BytesIO();im.save(b,format='JPEG',quality=85);data=b.getvalue()
+                    im=ImageOps.exif_transpose(im).convert('RGB');im.thumbnail((2560,2560) if action=='image' else (600,600));b=io.BytesIO();im.save(b,format='JPEG',quality=92 if action=='image' else 82);data=b.getvalue()
                 mime='image/jpeg'
             else:
                 if not cap['previewable']:raise ValueError('此格式不支援文字預覽。')
@@ -101,6 +102,6 @@ class ResultFiles:
                 try:t=data.decode('utf-8-sig')
                 except UnicodeDecodeError:t=data.decode('cp950',errors='replace')
                 return {'name':p.name,'text':t}
-            if source=='local':self.local._result_path(id)
+            if source=='local':local._result_path(id)
             else:self._workspace_path(id)
             return {'name':p.name,'data':data,'mime':mime}

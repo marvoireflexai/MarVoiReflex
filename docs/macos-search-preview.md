@@ -37,3 +37,6 @@
 Intel ONNX Runtime 1.23.2 的 ConvInteger 核心不支援原 INT8 視覺編碼器（run 46321641410），故 macOS 改用同一 SigLIP 2 上游 FP32 視覺編碼器及 INT8 文字編碼器；Windows 版本不變。圖像向量版本獨立標記，避免錯誤重用。首次下載約 1.05 GB。
 
 FP32 與 INT8 向量分數有差異。紅色背景測試素材在 Windows 的 FP32 驗證中仍為唯一相關候選，但 margin 0.007，未達確定候選的 0.012 門檻，保留「需確認」標示，不調低判定門檻。其餘汽車、花朵及不存在的狗仍須符合原驗收條件。
+
+## v0.4.3 macOS 14 目標相容性
+macOS 15 原生 runner 建置，所有封裝 Mach-O 的最低系統版本須 <=14.0，Info.plist 宣告 14.0。此為靜態相容性門檻，不等於實際 macOS 14 驗收；GitHub 已於 2026-11-02 退役 macOS 14 runner。改用硬體架構判斷、完整性檢查、下載驗證及失敗診斷。若無法啟動，執行 MarVoiReflex-Diagnose.command，確認後提供生成的診斷報告；不需停用 Gatekeeper、完整磁碟存取或上傳私人照片。Safari 音訊採樣率及 AudioWorklet 失敗增加備援。
