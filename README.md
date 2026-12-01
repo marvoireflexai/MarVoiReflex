@@ -6,7 +6,7 @@
 
 指導教授：戴敏育
 
-MarVoiReflex 協助小型商家的社群行銷人員，以中文語音或文字搜尋活動圖片、文案等素材。**目前提供 Windows v0.4.3 與 macOS v0.4.2 的唯讀搜尋預覽**，包含圖片內容索引、OCR 與參考 Logo 比對。
+MarVoiReflex 協助小型商家的社群行銷人員，以中文語音或文字搜尋活動圖片、文案等素材。**目前提供 Windows／Intel Mac v0.4.3 與 Apple Silicon Mac v0.4.2 的唯讀搜尋預覽**，包含圖片內容索引、OCR 與參考 Logo 比對。
 
 支援 **Windows x64、macOS Apple Silicon 與 Intel，採本機 CPU 推論**。8GB 實機、實體麥克風與大型私人資料庫仍需進一步驗證。
 
@@ -18,9 +18,9 @@ MarVoiReflex 協助小型商家的社群行銷人員，以中文語音或文字�
 | --- | --- | --- |
 | Windows x64 | [Windows v0.4.3](https://github.com/marvoireflexai/MarVoiReflex/releases/download/v0.4.3-presentation-20261202/MarVoiReflex-v0.4.3-presentation-Windows-x64.zip) | 359.6 MB |
 | macOS Apple Silicon | [Mac arm64 v0.4.2](https://github.com/marvoireflexai/MarVoiReflex/releases/download/v0.4.2-macos-arm64-b02619a/MarVoiReflex-v0.4.2-macOS-arm64.zip) | 165.1 MB |
-| macOS Intel | [Mac x86_64 v0.4.2](https://github.com/marvoireflexai/MarVoiReflex/releases/download/v0.4.2-macos-x86_64-b02619a/MarVoiReflex-v0.4.2-macOS-x86_64.zip) | 202.6 MB |
+| macOS Intel | [Mac x86_64 v0.4.3](https://github.com/marvoireflexai/MarVoiReflex/releases/download/v0.4.3-macos-x86_64-8671178/MarVoiReflex-v0.4.3-macOS-x86_64.zip) | 202.6 MB |
 
-Windows v0.4.3 新增指定資料夾搜尋、放大檔案結果工作區、格狀／清單檢視及文字交辦欄；保留原有語音、圖片辨識、OCR 與 Logo 比對功能。macOS v0.4.3 尚待封裝驗收。
+Windows 與 Intel Mac v0.4.3 新增指定資料夾搜尋、放大檔案結果工作區、格狀／清單檢視及文字交辦欄；保留原有語音、圖片辨識、OCR 與 Logo 比對功能。Intel Mac v0.4.3 已通過封裝與 macOS 14 最低版本靜態稽核；Apple Silicon v0.4.3 因 ARM64 runner 容量不足重新建置中，仍提供 v0.4.2。
 
 ### Windows 啟動
 
@@ -36,7 +36,7 @@ v0.3.3 的舊 CMD 安裝工具仍會安裝舊版；升級至 v0.4.3 請使用上
 2. 保留 `.app`、網頁與指令檔在同一資料夾，執行 `MarVoiReflex-Install.command`。
 3. 同意下載並校驗約 1.05 GB 的模型，再於工作面板授權本機檔案及圖片內容索引。
 
-Mac 版不需自行安裝 Python 或提供 API Key；採 ad-hoc 簽署，尚未通過 Apple 公證。[Apple Silicon 發布與驗證報告](https://github.com/marvoireflexai/MarVoiReflex/releases/tag/v0.4.2-macos-arm64-b02619a) ｜ [Intel 發布與驗證報告](https://github.com/marvoireflexai/MarVoiReflex/releases/tag/v0.4.2-macos-x86_64-b02619a)
+Mac 版不需自行安裝 Python 或提供 API Key；採 ad-hoc 簽署，尚未通過 Apple 公證。[Apple Silicon 發布與驗證報告](https://github.com/marvoireflexai/MarVoiReflex/releases/tag/v0.4.2-macos-arm64-b02619a) ｜ [Intel 發布與驗證報告](https://github.com/marvoireflexai/MarVoiReflex/releases/tag/v0.4.3-macos-x86_64-8671178)
 
 ### 核心功能
 
@@ -46,6 +46,8 @@ Mac 版不需自行安裝 Python 或提供 API Key；採 ad-hoc 簽署，尚未�
 - 本機檔案搜尋與圖片索引須由使用者明確授權；可撤銷授權。
 
 此版本為唯讀搜尋預覽，未開放檔案搬移。封裝驗證使用受控測試資料；驗證範圍與麥克風驗收方式見[下載與安裝說明](docs/downloads.md)。
+
+若 macOS 14 無法開啟，請下載 [Mac 啟動相容性診斷工具](https://github.com/marvoireflexai/MarVoiReflex/releases/download/v0.4.3-presentation-20261202/MarVoiReflex-Mac-Compatibility.zip)，將其中的 .command 放在完整解壓後的 .app 旁執行，提供診斷報告。工具只使用合成展示素材，不讀取私人檔案或變更安全設定。
 
 ## 歷史版本與研究原型
 
