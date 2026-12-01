@@ -1,16 +1,18 @@
-# MarVoiReflex v0.4.2 下載與安裝
+# MarVoiReflex 下載與安裝
 
-更新日期：2026-11-30。v0.4.2 是目前的預設下載版本，提供本機 CPU 的唯讀檔案與圖片搜尋預覽。
+更新日期：2026-12-02。Windows v0.4.3 與 macOS v0.4.2 為目前的下載版本，提供本機 CPU 的唯讀檔案與圖片搜尋預覽。
 
 ## 選擇平台
 
 | 平台 | 下載 ZIP | 大小 | 發布與校驗資料 |
 | --- | --- | --- | --- |
-| Windows x64 | [Windows v0.4.2](https://github.com/marvoireflexai/MarVoiReflex/releases/download/v0.4.2-index-preview-20261130/MarVoiReflex-v0.4.2-index-preview-Windows-x64.zip) | 359.5 MB | [發布頁](https://github.com/marvoireflexai/MarVoiReflex/releases/tag/v0.4.2-index-preview-20261130) |
+| Windows x64 | [Windows v0.4.3](https://github.com/marvoireflexai/MarVoiReflex/releases/download/v0.4.3-presentation-20261202/MarVoiReflex-v0.4.3-presentation-Windows-x64.zip) | 359.6 MB | [發布頁](https://github.com/marvoireflexai/MarVoiReflex/releases/tag/v0.4.3-presentation-20261202) |
 | macOS Apple Silicon | [Mac arm64 v0.4.2](https://github.com/marvoireflexai/MarVoiReflex/releases/download/v0.4.2-macos-arm64-b02619a/MarVoiReflex-v0.4.2-macOS-arm64.zip) | 165.1 MB | [發布頁與驗證報告](https://github.com/marvoireflexai/MarVoiReflex/releases/tag/v0.4.2-macos-arm64-b02619a) |
 | macOS Intel | [Mac x86_64 v0.4.2](https://github.com/marvoireflexai/MarVoiReflex/releases/download/v0.4.2-macos-x86_64-b02619a/MarVoiReflex-v0.4.2-macOS-x86_64.zip) | 202.6 MB | [發布頁與驗證報告](https://github.com/marvoireflexai/MarVoiReflex/releases/tag/v0.4.2-macos-x86_64-b02619a) |
 
 各發布頁的 Assets 均附 SHA-256 校驗檔。請選擇平台對應的 App ZIP；GitHub 自動提供的 Source code ZIP 是原始碼。
+
+Windows v0.4.3 新增指定資料夾搜尋、放大檔案結果工作區、格狀／清單檢視及文字交辦欄；保留原有語音、圖片辨識、OCR 與 Logo 比對功能。macOS v0.4.3 尚待封裝驗收。
 
 ## Windows
 
@@ -22,7 +24,7 @@
 
 ### 從 v0.3.3 使用者升級
 
-請另行下載並完整解壓縮 v0.4.2 ZIP，再使用上述啟動檔。舊的 `MarVoiReflex-Download-Windows.cmd` 安裝工具固定指向 v0.3.3，重新執行不會升級至 v0.4.2。v0.4.2 為獨立的唯讀搜尋預覽，原有 v0.3.3 可保留。
+請另行下載並完整解壓縮 v0.4.3 ZIP，再使用上述啟動檔。舊的 `MarVoiReflex-Download-Windows.cmd` 安裝工具固定指向 v0.3.3，重新執行不會升級至 v0.4.3。v0.4.3 為獨立的唯讀搜尋預覽，原有 v0.3.3 可保留。
 
 ## macOS
 
@@ -45,7 +47,7 @@ Windows 封裝介面與 API、Mac 兩種架構的原生封裝已通過受控測�
 ## 版本與來源
 
 - [最新發行入口](https://github.com/marvoireflexai/MarVoiReflex/releases/latest)
-- [Windows v0.4.2 原始碼](https://github.com/marvoireflexai/MarVoiReflex/tree/v0.4.2-index-preview-20261130)
+- [Windows v0.4.3 原始碼](https://github.com/marvoireflexai/MarVoiReflex/tree/v0.4.3-presentation-20261202)
 - [Mac Apple Silicon v0.4.2 原始碼](https://github.com/marvoireflexai/MarVoiReflex/tree/v0.4.2-macos-arm64-b02619a)
 - [Mac Intel v0.4.2 原始碼](https://github.com/marvoireflexai/MarVoiReflex/tree/v0.4.2-macos-x86_64-b02619a)
 - [使用指南與歷史功能](user-guide.md)

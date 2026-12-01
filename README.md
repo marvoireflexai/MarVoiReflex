@@ -6,19 +6,21 @@
 
 指導教授：戴敏育
 
-MarVoiReflex 協助小型商家的社群行銷人員，以中文語音或文字搜尋活動圖片、文案等素材。**目前下載版本為 v0.4.2，提供 Windows 與 macOS 的唯讀搜尋預覽**，包含圖片內容索引、OCR 與參考 Logo 比對。
+MarVoiReflex 協助小型商家的社群行銷人員，以中文語音或文字搜尋活動圖片、文案等素材。**目前提供 Windows v0.4.3 與 macOS v0.4.2 的唯讀搜尋預覽**，包含圖片內容索引、OCR 與參考 Logo 比對。
 
 支援 **Windows x64、macOS Apple Silicon 與 Intel，採本機 CPU 推論**。8GB 實機、實體麥克風與大型私人資料庫仍需進一步驗證。
 
-## 下載 v0.4.2
+## 下載最新版
 
 **[最新發行頁面](https://github.com/marvoireflexai/MarVoiReflex/releases/latest)** ｜ [完整下載與安裝說明](docs/downloads.md)
 
 | 平台 | 直接下載 | ZIP 大小 |
 | --- | --- | --- |
-| Windows x64 | [Windows v0.4.2](https://github.com/marvoireflexai/MarVoiReflex/releases/download/v0.4.2-index-preview-20261130/MarVoiReflex-v0.4.2-index-preview-Windows-x64.zip) | 359.5 MB |
+| Windows x64 | [Windows v0.4.3](https://github.com/marvoireflexai/MarVoiReflex/releases/download/v0.4.3-presentation-20261202/MarVoiReflex-v0.4.3-presentation-Windows-x64.zip) | 359.6 MB |
 | macOS Apple Silicon | [Mac arm64 v0.4.2](https://github.com/marvoireflexai/MarVoiReflex/releases/download/v0.4.2-macos-arm64-b02619a/MarVoiReflex-v0.4.2-macOS-arm64.zip) | 165.1 MB |
 | macOS Intel | [Mac x86_64 v0.4.2](https://github.com/marvoireflexai/MarVoiReflex/releases/download/v0.4.2-macos-x86_64-b02619a/MarVoiReflex-v0.4.2-macOS-x86_64.zip) | 202.6 MB |
+
+Windows v0.4.3 新增指定資料夾搜尋、放大檔案結果工作區、格狀／清單檢視及文字交辦欄；保留原有語音、圖片辨識、OCR 與 Logo 比對功能。macOS v0.4.3 尚待封裝驗收。
 
 ### Windows 啟動
 
@@ -26,7 +28,7 @@ MarVoiReflex 協助小型商家的社群行銷人員，以中文語音或文字�
 2. 執行 `Start-MarVoiReflex-Preview.cmd`。語音與 SigLIP2 模型會在同意後另行下載並校驗，約 775 MB；OCR 模型已包含在 ZIP。
 3. 在工作面板授權本機檔案搜尋，再開啟圖片內容索引。
 
-v0.3.3 的舊 CMD 安裝工具仍會安裝舊版；升級至 v0.4.2 請使用上方 ZIP。
+v0.3.3 的舊 CMD 安裝工具仍會安裝舊版；升級至 v0.4.3 請使用上方 ZIP。
 
 ### Mac 啟動
 
@@ -36,7 +38,7 @@ v0.3.3 的舊 CMD 安裝工具仍會安裝舊版；升級至 v0.4.2 請使用上
 
 Mac 版不需自行安裝 Python 或提供 API Key；採 ad-hoc 簽署，尚未通過 Apple 公證。[Apple Silicon 發布與驗證報告](https://github.com/marvoireflexai/MarVoiReflex/releases/tag/v0.4.2-macos-arm64-b02619a) ｜ [Intel 發布與驗證報告](https://github.com/marvoireflexai/MarVoiReflex/releases/tag/v0.4.2-macos-x86_64-b02619a)
 
-### v0.4.2 功能
+### 核心功能
 
 - 持久化圖片內容索引與完整索引排序，每頁顯示 50 筆結果。
 - RapidOCR 圖片文字搜尋與 SIFT 參考 Logo 比對。
