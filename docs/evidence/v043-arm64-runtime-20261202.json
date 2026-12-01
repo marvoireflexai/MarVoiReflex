@@ -1,0 +1,23 @@
+{
+  "release": "0.4.3",
+  "type": "source plus native CPython runtime fallback; not frozen app",
+  "source_commit": "867117896e90cb0590965ad9c5bcd56d193d6c7e",
+  "python": "3.12.16",
+  "python_release": "20261110",
+  "architecture": "arm64",
+  "minimum_target": "14.0",
+  "wheel_count": 36,
+  "dependency_closure_target_checked": true,
+  "pypi_sha256_verified": true,
+  "runtime_sha256_verified": true,
+  "native_macho_arm64_slices": 214,
+  "cpython_slices": 11,
+  "maximum_declared_minimum": "14.0.0",
+  "macos_physical_execution_tested": false,
+  "native_frozen_app_built": false,
+  "model_weights_bundled": false,
+  "notes": "Actual execution requires Apple Silicon Mac. Static audit is not an OS runtime guarantee.",
+  "archive_bytes": 189500384,
+  "archive_sha256": "75049e5dc0c7bd632181b9428730df4e9dc4182d9c95fb3bd67a49e6550ad915",
+  "zip_integrity_verified": true
+}
