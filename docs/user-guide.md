@@ -1,17 +1,26 @@
 # MarVoiReflex 使用指南｜v0.4.3 / v0.4.2
 
-目前提供 Windows x64、Intel Mac **v0.4.3** 及 Apple Silicon Mac **v0.4.2** 的本機唯讀搜尋。
+目前提供 Windows x64、Intel Mac **v0.4.3**，及 Apple Silicon **v0.4.3 備用執行環境／v0.4.2 原生版**的本機唯讀搜尋。
 
 **[查看最新下載與安裝說明](downloads.md)** ／ [最新發行頁面](https://github.com/marvoireflexai/MarVoiReflex/releases/latest)
 
 ## 快速開始
 
 1. 在[下載與安裝說明](downloads.md)選擇符合電腦架構的 ZIP，完整解壓縮。
-2. Windows 執行 `Start-MarVoiReflex-Preview.cmd`；Mac 保留整個資料夾內的 .app、web 與啟動腳本，執行 `MarVoiReflex-Install.command`。
+2. Windows 執行 `Start-MarVoiReflex-Preview.cmd`；Mac 保留整個資料夾內的 .app、web 與啟動腳本，執行 `MarVoiReflex-Install.command`；Apple Silicon v0.4.3 備用版則執行 MarVoiReflex-ARM64-Start.command（尚未實機驗收，不是 .app）。
 3. 依提示同意下載並校驗模型。Windows 約 775 MB；Mac 約 1.05 GB，兩者皆不需要 API Key 或另外安裝 Python。
 4. 在任務頁明確授權本機檔案搜尋，再選擇建立圖片內容索引；索引完成的內容即可用於圖片、OCR 文字與參考 LOGO 搜尋。
 
 此版專注唯讀檔案與圖片搜尋，使用 SenseVoice 辨識和 Breeze2 神經語音回覆。一般聊天、分類搬移屬於下方舊版流程；新版不會以舊版更新包覆蓋現有安裝。下載來源、功能範圍與驗證限制請以[當前安裝說明](downloads.md)及對應版本的發行紀錄為準。
+
+### v0.4.3 指定資料夾與結果檢視
+
+1. 進入交辦頁，選擇「指定資料夾」，明確確認唯讀搜尋授權；可先選小型展示資料夾，不掃描其他個人照片。
+2. 啟用該範圍的圖片內容索引。切回個人／原有廣域範圍時，原索引保留；Mac 不會默認索引整台磁碟。
+3. 可於交辦頁底部或通話頁輸入文字送出，或用語音交辦。結果提供放大的格狀／清單區域與接近全畫面的圖片預覽。
+4. 可搜尋文件、OCR 圖中文字、圖片內容與參考 Logo，並取得原始檔案；搜尋維持唯讀。撤銷授權會清除索引，原檔不變。
+
+Apple Silicon v0.4.3 備用版僅通過靜態稽核，請先以展示模式測試。詳見[備用版說明](https://github.com/marvoireflexai/MarVoiReflex/blob/v0.4.3-macos-arm64-runtime-preview-20261202/docs/arm64-runtime-preview.md)。
 
 ## 歷史指南｜v0.3.3 Gemma 4 E2B Vision
 

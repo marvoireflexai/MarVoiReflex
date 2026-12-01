@@ -6,7 +6,7 @@
 
 指導教授：戴敏育
 
-MarVoiReflex 協助小型商家的社群行銷人員，以中文語音或文字搜尋活動圖片、文案等素材。**目前提供 Windows／Intel Mac v0.4.3 與 Apple Silicon Mac v0.4.2 的唯讀搜尋預覽**，包含圖片內容索引、OCR 與參考 Logo 比對。
+MarVoiReflex 協助小型商家的社群行銷人員，以中文語音或文字搜尋活動圖片、文案等素材。**目前提供 Windows／Intel Mac v0.4.3、Apple Silicon v0.4.3 備用版及 v0.4.2 原生版 的唯讀搜尋預覽**，包含圖片內容索引、OCR 與參考 Logo 比對。
 
 支援 **Windows x64、macOS Apple Silicon 與 Intel，採本機 CPU 推論**。8GB 實機、實體麥克風與大型私人資料庫仍需進一步驗證。
 
@@ -17,10 +17,11 @@ MarVoiReflex 協助小型商家的社群行銷人員，以中文語音或文字�
 | 平台 | 直接下載 | ZIP 大小 |
 | --- | --- | --- |
 | Windows x64 | [Windows v0.4.3](https://github.com/marvoireflexai/MarVoiReflex/releases/download/v0.4.3-presentation-20261202/MarVoiReflex-v0.4.3-presentation-Windows-x64.zip) | 359.6 MB |
-| macOS Apple Silicon | [Mac arm64 v0.4.2](https://github.com/marvoireflexai/MarVoiReflex/releases/download/v0.4.2-macos-arm64-b02619a/MarVoiReflex-v0.4.2-macOS-arm64.zip) | 165.1 MB |
+| macOS Apple Silicon | [v0.4.3 備用執行環境](https://github.com/marvoireflexai/MarVoiReflex/releases/download/v0.4.3-macos-arm64-runtime-preview-20261202/MarVoiReflex-v0.4.3-macOS-ARM64-Runtime-Preview.zip) | 189.5 MB |
+| macOS Apple Silicon | [Mac arm64 v0.4.2 原生版](https://github.com/marvoireflexai/MarVoiReflex/releases/download/v0.4.2-macos-arm64-b02619a/MarVoiReflex-v0.4.2-macOS-arm64.zip) | 165.1 MB |
 | macOS Intel | [Mac x86_64 v0.4.3](https://github.com/marvoireflexai/MarVoiReflex/releases/download/v0.4.3-macos-x86_64-8671178/MarVoiReflex-v0.4.3-macOS-x86_64.zip) | 202.6 MB |
 
-Windows 與 Intel Mac v0.4.3 新增指定資料夾搜尋、放大檔案結果工作區、格狀／清單檢視及文字交辦欄；保留原有語音、圖片辨識、OCR 與 Logo 比對功能。Intel Mac v0.4.3 已通過封裝與 macOS 14 最低版本靜態稽核；Apple Silicon v0.4.3 因 ARM64 runner 容量不足重新建置中，仍提供 v0.4.2。
+Windows 與 Intel Mac v0.4.3 新增指定資料夾搜尋、放大檔案結果工作區、格狀／清單檢視及文字交辦欄；保留原有語音、圖片辨識、OCR 與 Logo 比對功能。Intel Mac v0.4.3 已通過封裝與 macOS 14 最低版本靜態稽核；Apple Silicon v0.4.3 原生 .app 因 ARM64 runner 容量不足尚未完成；已另外發布附原生 CPython 的 v0.4.3 備用版（靜態稽核通過，尚未實機驗收），保留 v0.4.2 原生版。
 
 ### Windows 啟動
 
@@ -36,14 +37,20 @@ v0.3.3 的舊 CMD 安裝工具仍會安裝舊版；升級至 v0.4.3 請使用上
 2. 保留 `.app`、網頁與指令檔在同一資料夾，執行 `MarVoiReflex-Install.command`。
 3. 同意下載並校驗約 1.05 GB 的模型，再於工作面板授權本機檔案及圖片內容索引。
 
-Mac 版不需自行安裝 Python 或提供 API Key；採 ad-hoc 簽署，尚未通過 Apple 公證。[Apple Silicon 發布與驗證報告](https://github.com/marvoireflexai/MarVoiReflex/releases/tag/v0.4.2-macos-arm64-b02619a) ｜ [Intel 發布與驗證報告](https://github.com/marvoireflexai/MarVoiReflex/releases/tag/v0.4.3-macos-x86_64-8671178)
+Apple Silicon v0.4.3 備用版請執行 MarVoiReflex-ARM64-Start.command（不是 .app）；附原生 CPython、36 個校驗依賴，不需另外安裝 Python。該版未在 Mac 實機執行，使用獨立資料目錄。原生 Mac .app 採 ad-hoc 簽署，尚未經 Apple 公證。
+
+[備用版安裝說明](https://github.com/marvoireflexai/MarVoiReflex/blob/v0.4.3-macos-arm64-runtime-preview-20261202/docs/arm64-runtime-preview.md) ｜ [原生 ARM64 建置紀錄](https://github.com/marvoireflexai/MarVoiReflex/actions/runs/46716273102) ｜ [v0.4.3 開發原始碼](https://github.com/marvoireflexai/MarVoiReflex/tree/feature/v0.4.3-presentation)
+
+[Apple Silicon 發布與驗證報告](https://github.com/marvoireflexai/MarVoiReflex/releases/tag/v0.4.2-macos-arm64-b02619a) ｜ [Intel 發布與驗證報告](https://github.com/marvoireflexai/MarVoiReflex/releases/tag/v0.4.3-macos-x86_64-8671178)
 
 ### 核心功能
 
 - 持久化圖片內容索引與完整索引排序，每頁顯示 50 筆結果。
 - RapidOCR 圖片文字搜尋與 SIFT 參考 Logo 比對。
 - 中文語音／文字搜尋，結果可預覽、開啟或下載原始檔案。
+- v0.4.3 支援指定資料夾隔離、獨立索引與保留原廣域索引；放大結果工作區、格狀／清單，以及交辦與通話頁文字輸入。
 - 本機檔案搜尋與圖片索引須由使用者明確授權；可撤銷授權。
+- [v0.4.3 Windows 封裝驗收](https://github.com/marvoireflexai/MarVoiReflex/blob/867117896e90cb0590965ad9c5bcd56d193d6c7e/docs/evidence/v043-presentation-20261202.json)；[Intel Mac 驗收紀錄](https://github.com/marvoireflexai/MarVoiReflex/actions/runs/46711038366)；Apple Silicon 備用版只有靜態稽核。
 
 此版本為唯讀搜尋預覽，未開放檔案搬移。封裝驗證使用受控測試資料；驗證範圍與麥克風驗收方式見[下載與安裝說明](docs/downloads.md)。
 
@@ -51,7 +58,7 @@ Mac 版不需自行安裝 Python 或提供 API Key；採 ad-hoc 簽署，尚未�
 
 ## 歷史版本與研究原型
 
-以下保留較早的功能、研究與展示紀錄。v0.4.2 的下載、模型與操作方式以[目前安裝說明](docs/downloads.md)為準。
+以下保留較早的功能、研究與展示紀錄。最新版本的下載、模型與操作方式以[目前安裝說明](docs/downloads.md)為準。
 
 ### 多引擎本機語音架構（歷史原始碼研究）
 
