@@ -49,7 +49,7 @@ for(const prefix of ['task','call'])$(prefix+'SearchCancel').onclick=async()=>{
 };
 setInterval(pollSearchProgress,350);
 function showTaskStatus(text){const node=$('taskFeedback');node.textContent=text;node.title=text;}
-let localScopeState=null,localPolling=false,isMacPreview=false,gridResults=false;
+let localScopeState=null,localPolling=false,isMacPreview=false,gridResults=false,layoutChosen=false,resultFocused=false;
 function paintLocalStatus(s){
   localScopeState=s;
   const active=!!s.mode;
@@ -83,7 +83,7 @@ async function changeLocalScope(mode,folder=null){
     const selected=await api('/api/local/scope',{mode,folder,consent:mode!==null});
     paintLocalStatus(selected);typedSequence++;$('callFiles').replaceChildren();$('callFiles').hidden=true;$('callTaskStatus').hidden=true;$('callTaskStatus').textContent='';$('callTranscript').textContent='';if(fileDialog.open)fileDialog.close();
     $('localNext').hidden=true;$('localPreview').hidden=true;$('localPreview').textContent='';
-    $('files').replaceChildren();$('files').hidden=true;$('empty').hidden=false;$('resultCount').textContent='';$('previewBadge').hidden=true;
+    $('files').replaceChildren();$('files').hidden=true;$('empty').hidden=false;$('resultCount').textContent='';$('scopeDetails').open=false;$('previewBadge').hidden=true;
     if(!mode)showTaskStatus('已停用本機搜尋並清除索引。');
     else showTaskStatus(mode==='folder'?'已切換至指定資料夾，只搜尋此資料夾與子資料夾。':'已切換搜尋範圍。索引建立時也可以搜尋已完成的部分。');
     return true;
@@ -94,7 +94,10 @@ $('localFolder').onclick=()=>{$('folderPath').value=localScopeState?.mode==='fol
 $('folderClose').onclick=$('folderCancel').onclick=()=>$('folderDialog').close();
 $('folderBrowse').onclick=async()=>{const b=$('folderBrowse');b.disabled=true;$('folderError').textContent='請在系統視窗選擇資料夾…';try{const v=await api('/api/local/pick-folder',{user_action:true});if(v.folder)$('folderPath').value=v.folder;$('folderError').textContent='';}catch(e){$('folderError').textContent=shortError(e);}finally{b.disabled=false;}};
 $('folderApply').onclick=async()=>{const p=$('folderPath').value.trim();if(!p){$('folderError').textContent='請選擇或輸入資料夾路徑。';return;}const b=$('folderApply');b.disabled=true;$('folderError').textContent='';try{if(await changeLocalScope('folder',p)){$('folderDialog').close();$(mode==='call'?'callTaskInput':'taskInput').focus({preventScroll:true});}}finally{b.disabled=false;}};
-$('resultLayout').onclick=()=>{gridResults=!gridResults;$('files').classList.toggle('grid-results',gridResults);$('callFiles').classList.toggle('grid-results',gridResults);$('resultLayout').setAttribute('aria-pressed',String(gridResults));$('resultLayout').textContent=gridResults?'清單檢視':'格狀檢視';};
+function syncResultLayout(){for(const id of ['files','callFiles'])$(id).classList.toggle('grid-results',gridResults);$('resultLayout').setAttribute('aria-pressed',String(gridResults));$('resultLayout').textContent=gridResults?'清單檢視':'格狀檢視';}
+$('resultLayout').onclick=()=>{layoutChosen=true;gridResults=!gridResults;syncResultLayout();};
+$('resultFocus').onclick=()=>{resultFocused=!resultFocused;$('taskPage').classList.toggle('result-focus',resultFocused);$('scopeDetails').open=false;$('resultFocus').setAttribute('aria-pressed',String(resultFocused));$('resultFocus').textContent=resultFocused?'顯示搜尋設定':'放大結果區';};
+document.addEventListener('pointerdown',e=>{const d=$('scopeDetails');if(d.open&&!d.contains(e.target))d.open=false;});
 $('imageIndexEnable').onclick=async()=>{if(!window.confirm('允許讀取已授權圖片內容，並將圖片向量、OCR文字與局部特徵保存於本機？停用檔案搜尋將清除這些索引。'))return;try{paintLocalStatus(await api('/api/local/image-index',{consent:true}));showTaskStatus('已啟用圖片內容索引，可在建立期間搜尋已完成的部分。');}catch(e){showTaskStatus(shortError(e));}};
 $('logoReference').onclick=()=>$('logoReferenceFile').click();
 $('logoReferenceFile').onchange=async()=>{const file=$('logoReferenceFile').files[0];$('logoReferenceFile').value='';if(!file||taskBusy)return;if(file.size>16*1024*1024){showTaskStatus('參考圖最多16MB。');return;}taskBusy=true;syncTextControls();showTaskStatus('正在比對已索引圖片中的局部 LOGO 特徵…');try{const v=await api('/api/local/logo',file,{headers:{'Content-Type':'application/octet-stream'}});applyTask(v.result);}catch(e){showTaskStatus(shortError(e));}finally{taskBusy=false;syncTextControls();}};
@@ -127,15 +130,16 @@ function showFileMessage(text){
   else showTaskStatus(text);
 }
 function renderFileCards(rows,host){
-  host.replaceChildren();
+  host.replaceChildren();host.scrollTop=0;
+  if(!layoutChosen&&rows.length){gridResults=rows.some(a=>a.image_preview)&&rows.filter(a=>a.image_preview).length>=rows.length/2;syncResultLayout();}
   host.classList.toggle('grid-results',gridResults);
   if(host===$('files'))$('resultCount').textContent=rows.length?'本頁 '+rows.length+' 個檔案':'';
   for(const asset of rows){
     const row=document.createElement('div');row.className='file result-file-card';
     const body=document.createElement('div');body.className='file-detail';
-    const name=document.createElement('div');name.className='filename';name.textContent=asset.name;
-    const path=document.createElement('div');path.className='path';path.style.overflowWrap='anywhere';path.textContent=asset.path;
-    const reason=document.createElement('div');reason.className='path';reason.textContent=(asset.match==='uncertain'?'需確認 · ':'')+(asset.reason||'');
+    const name=document.createElement('div');name.className='filename';name.textContent=asset.name;name.title=asset.name;
+    const path=document.createElement('div');path.className='path result-path';path.textContent=asset.path;path.title=asset.path;
+    const reason=document.createElement('div');reason.className='path result-reason';reason.textContent=(asset.match==='uncertain'?'需確認 · ':'')+(asset.reason||'');reason.title=reason.textContent;reason.hidden=!reason.textContent;
     const actions=document.createElement('div');actions.className='local-result-actions';
     function add(label,fn,cls='secondary'){const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=label;if(label==='圖片預覽')b.dataset.preview='true';b.onclick=async()=>{b.disabled=true;try{await fn();}catch(e){showFileMessage(shortError(e));}finally{b.disabled=false;}};actions.append(b);}
     if(asset.can_open)add('開啟原檔',async()=>{await resultFile(asset,'open');showFileMessage('已開啟：'+asset.name);});
@@ -341,6 +345,7 @@ function renderTaskItems(items){
   $('files').replaceChildren();for(const item of items){const row=document.createElement('div');row.className='file';row.dataset.source=item.source;row.dataset.destination=item.destination;const sign=document.createElement('span');sign.className='file-icon';sign.innerHTML=icon(/\.(png|jpe?g|webp)$/i.test(item.name)?'image':'files');const detail=document.createElement('div');detail.className='file-detail';const name=document.createElement('div');name.className='filename';name.textContent=item.name;const path=document.createElement('div');path.className='path';path.textContent=item.source.substring(0,item.source.lastIndexOf('/')+1)+' → '+item.destination.substring(0,item.destination.lastIndexOf('/')+1);const full=document.createElement('div');full.className='path full-path';full.hidden=true;full.textContent=item.source+'\n→ '+item.destination;const toggle=document.createElement('button');toggle.className='icon-btn path-details';toggle.title='完整路徑';toggle.setAttribute('aria-label','完整路徑');toggle.innerHTML='<svg viewBox="0 0 24 24"><path d="m8 10 4 4 4-4"/></svg>';toggle.onclick=()=>{full.hidden=!full.hidden;};detail.append(name,path,full);row.append(sign,detail,toggle);$('files').append(row);}
 }
 function applyTask(result){
+  $('scopeDetails').open=false;
   $('localNext').hidden=true;$('localPreview').hidden=true;$('localPreview').textContent='';
   if(result.preserve_pending){$('taskFeedback').textContent=result.text;return;}
   livePlan=result.status==='preview'?result.plan_id:null;pending=!!livePlan;const items=result.items||[];renderTaskItems(items);$('files').hidden=!items.length;$('empty').hidden=!!items.length;$('previewBadge').hidden=!pending;$('previewBadge').textContent=items.length+(language==='zh'?' 份':' files');$('confirmation').hidden=!pending;$('taskFeedback').textContent=result.status==='preview'?'':result.text;

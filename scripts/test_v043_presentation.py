@@ -119,8 +119,9 @@ def run(args):
                 page.locator('#taskInput').fill('幫我找汽車的照片');page.locator('#taskSend').click()
                 expect(page.locator('#files')).to_contain_text('IMG_4128.jpg',timeout=15000)
                 box=page.locator('#files .result-thumb').first.bounding_box();assert box['width']>=105,box
-                page.locator('#resultLayout').click()
                 expect(page.locator('#files')).to_have_class('files grid-results')
+                page.locator('#resultLayout').click();expect(page.locator('#files')).to_have_class('files')
+                page.locator('#resultLayout').click();expect(page.locator('#files')).to_have_class('files grid-results')
                 page.locator('#files .result-thumb').first.click()
                 expect(page.locator('#resultPreviewDialog')).to_be_visible()
                 box=page.locator('#resultPreviewDialog').bounding_box();assert box['width']>=.85*1280 and box['height']>=.85*720,box
@@ -133,7 +134,37 @@ def run(args):
                 box=page.locator('#callTaskInput').bounding_box();assert box and box['y']+box['height']<=720,box
                 assert not errors,errors
                 ui.update(task_dock_three_viewports=True,call_text_task=True,grid_toggle=True,thumbnail_click=True,js_errors=errors)
-            req('/api/local/scope',{'mode':'personal','consent':True});wait_scope('personal',broad['indexed']);wait_image(3)
+                # Many results: ensure a real scrollable file canvas, not a tiny nested slit.
+                for i in range(18):(pics/f'展示素材_{i:02}.jpg').write_bytes((pics/'IMG_4128.jpg').read_bytes())
+                req('/api/local/refresh',{});wait_scope('folder',21)
+                page.locator('#taskTab').click()
+                page.locator('#taskInput').fill('找檔名包含展示素材');page.locator('#taskSend').click()
+                expect(page.locator('#files .result-file-card')).to_have_count(18,timeout=15000)
+                dimensions=[]
+                for w,h in [(1440,900),(1280,720),(1024,640),(800,600),(640,480)]:
+                    page.set_viewport_size({'width':w,'height':h})
+                    page.locator('#files').evaluate('(e)=>{e.scrollTop=0}')
+                    box=page.locator('#files').bounding_box();dock=page.locator('#taskInput').bounding_box()
+                    assert box['height']>=max(105,h*.35),(w,h,box)
+                    assert dock['y']+dock['height']<=h,(w,h,dock)
+                    page.locator('#files').evaluate('(e)=>{e.scrollTop=e.scrollHeight}')
+                    assert page.locator('#files').evaluate('(e)=>e.scrollTop>0')
+                    dimensions.append({'viewport':[w,h],'result_px':[round(box['width']),round(box['height'])]})
+                page.set_viewport_size({'width':1280,'height':720})
+                before=page.locator('#files').bounding_box()['height']
+                page.locator('#resultFocus').click()
+                after=page.locator('#files').bounding_box()['height']
+                assert after>before and page.locator('#taskInput').is_visible(),(before,after)
+                page.locator('#resultFocus').click()
+                page.locator('#callTab').click()
+                page.locator('#callQuickTask').click()
+                page.locator('#callTaskInput').fill('找檔名包含展示素材');page.locator('#callTaskSend').click()
+                expect(page.locator('#callFiles .result-file-card')).to_have_count(18,timeout=15000)
+                cb=page.locator('#callFiles').bounding_box()
+                assert cb['height']>=220,cb
+                assert not errors,errors
+                ui.update(many_results=18,visible_result_dimensions=dimensions,focus_height_px=round(after),call_result_height_px=round(cb['height']))
+            req('/api/local/scope',{'mode':'personal','consent':True});wait_scope('personal',broad['indexed']+(18 if args.browser else 0));wait_image(21 if args.browser else 3)
             assert task('找出所有 PDF')['selected']==['春季活動_提案.pdf']
             req('/api/local/scope',{'mode':None,'consent':False})
             assert not (sess/'state/local-search/files.sqlite3').exists() and not (sess/'state/selected-folder/local-search/files.sqlite3').exists()

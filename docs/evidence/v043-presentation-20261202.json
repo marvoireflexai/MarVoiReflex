@@ -24,10 +24,79 @@
       "call_text_task": true,
       "grid_toggle": true,
       "thumbnail_click": true,
-      "js_errors": []
+      "js_errors": [],
+      "many_results": 18,
+      "visible_result_dimensions": [
+        {
+          "viewport": [
+            1440,
+            900
+          ],
+          "result_px": [
+            1308,
+            630
+          ]
+        },
+        {
+          "viewport": [
+            1280,
+            720
+          ],
+          "result_px": [
+            1153,
+            450
+          ]
+        },
+        {
+          "viewport": [
+            1024,
+            640
+          ],
+          "result_px": [
+            907,
+            370
+          ]
+        },
+        {
+          "viewport": [
+            800,
+            600
+          ],
+          "result_px": [
+            692,
+            330
+          ]
+        },
+        {
+          "viewport": [
+            640,
+            480
+          ],
+          "result_px": [
+            560,
+            221
+          ]
+        }
+      ],
+      "focus_height_px": 510,
+      "call_result_height_px": 379
     }
   },
   "real_mac14_tested": false,
   "native_picker_manually_tested": false,
-  "physical_microphone_tested": false
+  "physical_microphone_tested": false,
+  "previous_mac_release_static_audit": {
+    "method": "Read-only ZIP Mach-O load-command inspection, not execution",
+    "arm64": {
+      "binaries_with_minimum": 252,
+      "maximum_declared_minimum": "14.0.0",
+      "above_14": []
+    },
+    "x86_64": {
+      "binaries_with_minimum": 252,
+      "maximum_declared_minimum": "13.4.0",
+      "above_14": []
+    },
+    "cause_of_member_failure_confirmed": false
+  }
 }
